@@ -25,7 +25,6 @@ export interface Category {
   loss_points: number;
   yellow_cards_suspension: number;
   max_teams: number;
-  registration_fee: number;
   sort_order: number;
   is_active: boolean;
   created_at: string;

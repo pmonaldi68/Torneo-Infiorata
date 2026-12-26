@@ -5,7 +5,7 @@ import { useTournamentData } from '../context/TournamentDataContext';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage, isUniqueViolation } from '../lib/errors';
-import { DEFAULT_LOCATION, formatEuro } from '../lib/format';
+import { DEFAULT_LOCATION, REGISTRATION_FEE_NOTICE, toUpper } from '../lib/format';
 import { generateReferenceCode } from '../lib/tournament';
 
 export function RegistrationPage() {
@@ -62,15 +62,15 @@ export function RegistrationPage() {
         const { error: insErr } = await supabase.from('registrations').insert({
           reference_code: referenceCode,
           category_id: categoryId,
-          club_name: clubName.trim(),
-          team_name: teamName.trim(),
-          city: city.trim(),
-          colors: colors.trim() || null,
-          contact_name: contactName.trim(),
+          club_name: toUpper(clubName.trim()),
+          team_name: toUpper(teamName.trim()),
+          city: toUpper(city.trim()),
+          colors: toUpper(colors.trim()) || null,
+          contact_name: toUpper(contactName.trim()),
           contact_email: contactEmail.trim(),
           contact_phone: contactPhone.trim(),
           players_count: parsedPlayers,
-          notes: notes.trim() || null,
+          notes: toUpper(notes.trim()) || null,
           status: 'pending',
           payment_status: 'unpaid',
           admin_notes: null,
@@ -89,8 +89,8 @@ export function RegistrationPage() {
 
       setReceipt({
         referenceCode,
-        teamName: teamName.trim(),
-        categoryName: chosenCat.name,
+        teamName: toUpper(teamName.trim()),
+        categoryName: toUpper(chosenCat.name),
       });
       setClubName('');
       setTeamName('');
@@ -186,6 +186,13 @@ export function RegistrationPage() {
         >
           {submitError && <ErrorBanner message={submitError} />}
 
+          <div className="rounded-xl border border-petal-300 bg-petal-100/60 p-4 text-pitch-950">
+            <p className="font-display text-sm font-bold">Quota di iscrizione</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+              {REGISTRATION_FEE_NOTICE}
+            </p>
+          </div>
+
           {/* Invisible anti-spam honeypot */}
           <div className="visually-hidden" aria-hidden="true">
             <label htmlFor="website-hp">Lascia vuoto</label>
@@ -228,13 +235,9 @@ export function RegistrationPage() {
               </select>
               {selectedCategory && (
                 <p className="mt-1.5 text-xs text-slate-600">
-                  Annate: <strong>{selectedCategory.birth_years ?? 'aperte'}</strong> · Durata:{' '}
-                  <strong>{selectedCategory.match_duration_min} min</strong> · Quota iscrizione:{' '}
-                  <strong>
-                    {selectedCategory.registration_fee > 0
-                      ? formatEuro(selectedCategory.registration_fee)
-                      : 'Gratuita'}
-                  </strong>
+                  Annate: <strong>{selectedCategory.birth_years ?? 'aperte'}</strong> · Formato:{' '}
+                  <strong>{selectedCategory.format}</strong> · Durata:{' '}
+                  <strong>{selectedCategory.match_duration_min} min</strong>
                 </p>
               )}
             </div>
@@ -251,10 +254,10 @@ export function RegistrationPage() {
                   required
                   minLength={2}
                   autoComplete="organization"
-                  placeholder="Es. ASD Foligno Giovani"
+                  placeholder="Es. ASD Cynthia Genzano"
                   className="field-input"
                   value={clubName}
-                  onChange={(e) => setClubName(e.target.value)}
+                  onChange={(e) => setClubName(toUpper(e.target.value))}
                 />
               </div>
 
@@ -268,10 +271,10 @@ export function RegistrationPage() {
                   type="text"
                   required
                   minLength={2}
-                  placeholder="Es. Foligno Giovani Blu"
+                  placeholder="Es. Cynthia Genzano Blu"
                   className="field-input"
                   value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
+                  onChange={(e) => setTeamName(toUpper(e.target.value))}
                 />
               </div>
             </div>
@@ -291,7 +294,7 @@ export function RegistrationPage() {
                   placeholder={`Es. ${DEFAULT_LOCATION}`}
                   className="field-input"
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={(e) => setCity(toUpper(e.target.value))}
                 />
               </div>
 
@@ -306,7 +309,7 @@ export function RegistrationPage() {
                   placeholder="Es. Bianco-Azzurro"
                   className="field-input"
                   value={colors}
-                  onChange={(e) => setColors(e.target.value)}
+                  onChange={(e) => setColors(toUpper(e.target.value))}
                 />
               </div>
 
@@ -352,7 +355,7 @@ export function RegistrationPage() {
                 autoComplete="name"
                 className="field-input"
                 value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
+                onChange={(e) => setContactName(toUpper(e.target.value))}
               />
             </div>
 
@@ -407,7 +410,7 @@ export function RegistrationPage() {
                 className="field-textarea"
                 placeholder="Es. orari preferiti, presenza di più squadre della stessa società, pullman..."
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => setNotes(toUpper(e.target.value))}
               />
             </div>
           </fieldset>

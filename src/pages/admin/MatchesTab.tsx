@@ -6,7 +6,7 @@ import { Badge, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
 import { buildMatchesExport } from '../../lib/export';
-import { formatDateTime, MATCH_STATUS_META, toLocalDatetimeInput } from '../../lib/format';
+import { formatDateTime, MATCH_STATUS_META, toLocalDatetimeInput, toUpper } from '../../lib/format';
 import { generateRoundRobin } from '../../lib/tournament';
 import type { Match, MatchStatus } from '../../types';
 
@@ -33,7 +33,7 @@ export function MatchesTab({
   const [form, setForm] = useState({
     category_id: '',
     group_id: '',
-    round_name: 'Giornata 1',
+    round_name: 'GIORNATA 1',
     round_number: 1,
     home_team_id: '',
     away_team_id: '',
@@ -79,7 +79,7 @@ export function MatchesTab({
     setForm({
       category_id: defaultCat,
       group_id: '',
-      round_name: 'Giornata 1',
+      round_name: 'GIORNATA 1',
       round_number: 1,
       home_team_id: '',
       away_team_id: '',
@@ -103,12 +103,12 @@ export function MatchesTab({
     setForm({
       category_id: m.category_id,
       group_id: m.group_id ?? '',
-      round_name: m.round_name,
+      round_name: toUpper(m.round_name),
       round_number: m.round_number,
       home_team_id: m.home_team_id ?? '',
       away_team_id: m.away_team_id ?? '',
-      home_label: m.home_label ?? '',
-      away_label: m.away_label ?? '',
+      home_label: toUpper(m.home_label ?? ''),
+      away_label: toUpper(m.away_label ?? ''),
       pitch_id: m.pitch_id ?? '',
       kickoff_at: toLocalDatetimeInput(m.kickoff_at),
       home_score: m.home_score !== null ? String(m.home_score) : '',
@@ -116,8 +116,8 @@ export function MatchesTab({
       home_penalties: m.home_penalties !== null ? String(m.home_penalties) : '',
       away_penalties: m.away_penalties !== null ? String(m.away_penalties) : '',
       status: m.status,
-      referee_name: m.referee_name ?? '',
-      notes: m.notes ?? '',
+      referee_name: toUpper(m.referee_name ?? ''),
+      notes: toUpper(m.notes ?? ''),
     });
     setMatchModal(true);
   }
@@ -128,12 +128,12 @@ export function MatchesTab({
     const payload = {
       category_id: form.category_id,
       group_id: form.group_id || null,
-      round_name: form.round_name.trim(),
+      round_name: toUpper(form.round_name.trim()),
       round_number: Number(form.round_number),
       home_team_id: form.home_team_id || null,
       away_team_id: form.away_team_id || null,
-      home_label: form.home_label.trim() || null,
-      away_label: form.away_label.trim() || null,
+      home_label: toUpper(form.home_label.trim()) || null,
+      away_label: toUpper(form.away_label.trim()) || null,
       pitch_id: form.pitch_id || null,
       kickoff_at: form.kickoff_at ? new Date(form.kickoff_at).toISOString() : null,
       home_score: form.home_score === '' ? null : Number(form.home_score),
@@ -141,8 +141,8 @@ export function MatchesTab({
       home_penalties: form.home_penalties === '' ? null : Number(form.home_penalties),
       away_penalties: form.away_penalties === '' ? null : Number(form.away_penalties),
       status: form.status,
-      referee_name: form.referee_name.trim() || null,
-      notes: form.notes.trim() || null,
+      referee_name: toUpper(form.referee_name.trim()) || null,
+      notes: toUpper(form.notes.trim()) || null,
     };
 
     const res = editing
@@ -259,7 +259,7 @@ export function MatchesTab({
             rows.push({
               category_id: grp.category_id,
               group_id: grp.id,
-              round_name: `Giornata ${roundNumber}`,
+              round_name: `GIORNATA ${roundNumber}`,
               round_number: roundNumber,
               home_team_id: p.homeTeamId,
               away_team_id: p.awayTeamId,
@@ -301,7 +301,7 @@ export function MatchesTab({
           rows.push({
             category_id: grp.category_id,
             group_id: grp.id,
-            round_name: `Giornata ${roundNumber}`,
+            round_name: `GIORNATA ${roundNumber}`,
             round_number: roundNumber,
             home_team_id: p.homeTeamId,
             away_team_id: p.awayTeamId,
@@ -553,7 +553,7 @@ export function MatchesTab({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <label htmlFor="mf-round" className="field-label">Turno / Etichetta *</label>
-              <input id="mf-round" required className="field-input" value={form.round_name} onChange={(e) => setForm({ ...form, round_name: e.target.value })} placeholder="Giornata 1 / Semifinale" />
+              <input id="mf-round" required className="field-input" value={form.round_name} onChange={(e) => setForm({ ...form, round_name: toUpper(e.target.value) })} placeholder="Giornata 1 / Semifinale" />
             </div>
             <div>
               <label htmlFor="mf-rnum" className="field-label">N° ordine</label>
@@ -569,7 +569,7 @@ export function MatchesTab({
                 {formCatTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               {!form.home_team_id && (
-                <input aria-label="Etichetta casa" className="field-input mt-2" placeholder="Es. 1ª Girone A" value={form.home_label} onChange={(e) => setForm({ ...form, home_label: e.target.value })} />
+                <input aria-label="Etichetta casa" className="field-input mt-2" placeholder="Es. 1ª Girone A" value={form.home_label} onChange={(e) => setForm({ ...form, home_label: toUpper(e.target.value) })} />
               )}
             </div>
             <div>
@@ -579,7 +579,7 @@ export function MatchesTab({
                 {formCatTeams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               {!form.away_team_id && (
-                <input aria-label="Etichetta ospite" className="field-input mt-2" placeholder="Es. 2ª Girone B" value={form.away_label} onChange={(e) => setForm({ ...form, away_label: e.target.value })} />
+                <input aria-label="Etichetta ospite" className="field-input mt-2" placeholder="Es. 2ª Girone B" value={form.away_label} onChange={(e) => setForm({ ...form, away_label: toUpper(e.target.value) })} />
               )}
             </div>
           </div>
@@ -628,11 +628,11 @@ export function MatchesTab({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="mf-ref" className="field-label">Arbitro</label>
-              <input id="mf-ref" className="field-input" value={form.referee_name} onChange={(e) => setForm({ ...form, referee_name: e.target.value })} />
+              <input id="mf-ref" className="field-input" value={form.referee_name} onChange={(e) => setForm({ ...form, referee_name: toUpper(e.target.value) })} />
             </div>
             <div>
               <label htmlFor="mf-notes" className="field-label">Note</label>
-              <input id="mf-notes" className="field-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              <input id="mf-notes" className="field-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: toUpper(e.target.value) })} />
             </div>
           </div>
 

@@ -3,6 +3,7 @@ import { Plus, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { getErrorMessage } from '../../lib/errors';
+import { toUpper } from '../../lib/format';
 import { ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
@@ -56,13 +57,14 @@ export function TeamsGroupsTab({
     e.preventDefault();
     if (!selectedCatId) return;
     setError(null);
+    const name = toUpper(teamForm.name.trim());
     const { error: insErr } = await supabase.from('teams').insert({
       category_id: selectedCatId,
-      name: teamForm.name.trim(),
-      club_name: teamForm.club_name.trim() || teamForm.name.trim(),
-      city: teamForm.city.trim() || null,
-      colors: teamForm.colors.trim() || null,
-      coach_name: teamForm.coach_name.trim() || null,
+      name,
+      club_name: toUpper(teamForm.club_name.trim()) || name,
+      city: toUpper(teamForm.city.trim()) || null,
+      colors: toUpper(teamForm.colors.trim()) || null,
+      coach_name: toUpper(teamForm.coach_name.trim()) || null,
     });
     if (insErr) {
       setError(insErr.message);
@@ -101,7 +103,7 @@ export function TeamsGroupsTab({
     setError(null);
     const { error: insErr } = await supabase.from('groups').insert({
       category_id: selectedCatId,
-      name: newGroupName.trim(),
+      name: toUpper(newGroupName.trim()),
       sort_order: catGroups.length + 1,
     });
     if (insErr) {
@@ -351,7 +353,7 @@ export function TeamsGroupsTab({
             className="field-input"
             placeholder="Es. Girone A, Girone B..."
             value={newGroupName}
-            onChange={(e) => setNewGroupName(e.target.value)}
+            onChange={(e) => setNewGroupName(toUpper(e.target.value))}
           />
         </div>
         <button
@@ -476,25 +478,25 @@ export function TeamsGroupsTab({
         <form onSubmit={addTeam} className="space-y-4">
           <div>
             <label htmlFor="t-name" className="field-label">Nome squadra *</label>
-            <input id="t-name" required className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })} placeholder="Es. Cynthia Genzano Blu" />
+            <input id="t-name" required className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: toUpper(e.target.value) })} placeholder="Es. Cynthia Genzano Blu" />
           </div>
           <div>
             <label htmlFor="t-club" className="field-label">Società sportiva *</label>
-            <input id="t-club" required className="field-input" value={teamForm.club_name} onChange={(e) => setTeamForm({ ...teamForm, club_name: e.target.value })} />
+            <input id="t-club" required className="field-input" value={teamForm.club_name} onChange={(e) => setTeamForm({ ...teamForm, club_name: toUpper(e.target.value) })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="t-city" className="field-label">Città</label>
-              <input id="t-city" className="field-input" value={teamForm.city} onChange={(e) => setTeamForm({ ...teamForm, city: e.target.value })} />
+              <input id="t-city" className="field-input" value={teamForm.city} onChange={(e) => setTeamForm({ ...teamForm, city: toUpper(e.target.value) })} />
             </div>
             <div>
               <label htmlFor="t-colors" className="field-label">Colori</label>
-              <input id="t-colors" className="field-input" value={teamForm.colors} onChange={(e) => setTeamForm({ ...teamForm, colors: e.target.value })} />
+              <input id="t-colors" className="field-input" value={teamForm.colors} onChange={(e) => setTeamForm({ ...teamForm, colors: toUpper(e.target.value) })} />
             </div>
           </div>
           <div>
             <label htmlFor="t-coach" className="field-label">Allenatore</label>
-            <input id="t-coach" className="field-input" value={teamForm.coach_name} onChange={(e) => setTeamForm({ ...teamForm, coach_name: e.target.value })} />
+            <input id="t-coach" className="field-input" value={teamForm.coach_name} onChange={(e) => setTeamForm({ ...teamForm, coach_name: toUpper(e.target.value) })} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setTeamModal(false)} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 cursor-pointer">Annulla</button>

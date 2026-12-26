@@ -6,7 +6,7 @@ import { Badge, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
 import { buildDisciplineExport } from '../../lib/export';
-import { CARD_META, formatDate, ROLE_TYPE_LABELS } from '../../lib/format';
+import { CARD_META, formatDate, ROLE_TYPE_LABELS, toUpper } from '../../lib/format';
 import { computeDisciplineSummaries } from '../../lib/tournament';
 import type { CardType, DisciplineEvent, DisciplineRole } from '../../types';
 
@@ -124,12 +124,12 @@ export function DisciplineTab({
       category_id: form.category_id,
       match_id: form.match_id || null,
       team_id: form.team_id,
-      player_name: form.player_name.trim(),
+      player_name: toUpper(form.player_name.trim()),
       shirt_number: form.shirt_number === '' ? null : Number(form.shirt_number),
       role_type: form.role_type,
       card_type: form.card_type,
       minute: form.minute === '' ? null : Number(form.minute),
-      reason: form.reason.trim() || null,
+      reason: toUpper(form.reason.trim()) || null,
       suspension_matches: suspensionMatches,
       suspension_served: 0,
       published: form.published,
@@ -379,7 +379,7 @@ export function DisciplineTab({
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <label htmlFor="de-player" className="field-label">Nome / Iniziale atleta o tecnico *</label>
-              <input id="de-player" required className="field-input" placeholder="Es. L. Moretti" value={form.player_name} onChange={(e) => setForm({ ...form, player_name: e.target.value })} />
+              <input id="de-player" required className="field-input" placeholder="Es. L. Moretti" value={form.player_name} onChange={(e) => setForm({ ...form, player_name: toUpper(e.target.value) })} />
             </div>
             <div>
               <label htmlFor="de-shirt" className="field-label">N° maglia</label>
@@ -452,7 +452,7 @@ export function DisciplineTab({
 
           <div>
             <label htmlFor="de-reason" className="field-label">Motivazione / Note referto</label>
-            <textarea id="de-reason" className="field-textarea" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Es. fallo tattico, proteste, condotta antisportiva..." />
+            <textarea id="de-reason" className="field-textarea" value={form.reason} onChange={(e) => setForm({ ...form, reason: toUpper(e.target.value) })} placeholder="Es. fallo tattico, proteste, condotta antisportiva..." />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">

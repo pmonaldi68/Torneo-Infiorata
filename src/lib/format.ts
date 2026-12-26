@@ -2,6 +2,14 @@ import type { BulletinType, CardType, MatchStatus, PaymentStatus, RegistrationSt
 
 export const DEFAULT_ORGANIZER = 'Academy Cynthia Genzano - Genzano di Roma (RM)';
 export const DEFAULT_LOCATION = 'Genzano di Roma (RM)';
+export const REGISTRATION_FEE_PER_PLAYER = 20;
+export const REGISTRATION_FEE_NOTICE =
+  'La quota di iscrizione per contributo spese e rinfresco il giorno della presentazione è di 20 € a partecipante per ogni squadra.';
+
+/** Normalizes free-text form values to uppercase across the whole app. */
+export function toUpper(value: string): string {
+  return value.toUpperCase();
+}
 
 /**
  * Formats "Organizer - Location" without repeating the location when the organizer name

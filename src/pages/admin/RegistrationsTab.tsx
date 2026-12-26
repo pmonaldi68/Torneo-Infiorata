@@ -11,6 +11,7 @@ import {
   formatDate,
   PAYMENT_STATUS_META,
   REGISTRATION_STATUS_META,
+  toUpper,
 } from '../../lib/format';
 import type { PaymentStatus, Registration, RegistrationStatus } from '../../types';
 
@@ -111,7 +112,7 @@ export function RegistrationsTab({
         .from('registrations')
         .update({
           payment_status: paymentStatus,
-          admin_notes: adminNotes.trim() || null,
+          admin_notes: toUpper(adminNotes.trim()) || null,
         })
         .eq('id', editing.id);
       if (updErr) throw updErr;
@@ -371,7 +372,7 @@ export function RegistrationsTab({
                 id="edit-adm-notes"
                 className="field-textarea"
                 value={adminNotes}
-                onChange={(e) => setAdminNotes(e.target.value)}
+                onChange={(e) => setAdminNotes(toUpper(e.target.value))}
                 placeholder="Es. bonifico ricevuto il..., attesa lista atleti..."
               />
             </div>

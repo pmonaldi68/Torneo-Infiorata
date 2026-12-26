@@ -74,18 +74,21 @@ create table if not exists public.categories (
   name text not null check (char_length(name) between 2 and 120),
   short_code text not null check (char_length(short_code) between 1 and 6),
   birth_years text,
-  format text not null default '9 vs 9',
+  format text not null default 'CALCIO A 5'
+    check (format in ('CALCIO A 5', 'CALCIO A 11')),
   match_duration_min integer not null default 40 check (match_duration_min >= 10),
   win_points integer not null default 3 check (win_points >= 0),
   draw_points integer not null default 1 check (draw_points >= 0),
   loss_points integer not null default 0 check (loss_points >= 0),
   yellow_cards_suspension integer not null default 2 check (yellow_cards_suspension >= 0),
   max_teams integer not null default 12 check (max_teams >= 2),
-  registration_fee numeric(10, 2) not null default 0 check (registration_fee >= 0),
   sort_order integer not null default 1,
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+-- Registration fee is now a fixed per-player contribution shown in the registration form.
+alter table public.categories drop column if exists registration_fee;
 
 create table if not exists public.pitches (
   id uuid primary key default gen_random_uuid(),

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
+import { toUpper } from '../../lib/format';
 import { ErrorBanner } from '../../components/UI';
 
 export function SettingsTab({
@@ -31,16 +32,16 @@ export function SettingsTab({
   useEffect(() => {
     if (!settings) return;
     setForm({
-      name: settings.name,
-      edition: settings.edition,
-      location: settings.location,
-      dates_label: settings.dates_label,
-      organizer: settings.organizer,
+      name: toUpper(settings.name),
+      edition: toUpper(settings.edition),
+      location: toUpper(settings.location),
+      dates_label: toUpper(settings.dates_label),
+      organizer: toUpper(settings.organizer),
       contact_email: settings.contact_email,
       contact_phone: settings.contact_phone ?? '',
       registrations_open: settings.registrations_open,
-      hero_note: settings.hero_note ?? '',
-      rules_summary: settings.rules_summary ?? '',
+      hero_note: toUpper(settings.hero_note ?? ''),
+      rules_summary: toUpper(settings.rules_summary ?? ''),
     });
   }, [settings]);
 
@@ -52,16 +53,16 @@ export function SettingsTab({
       .from('tournament_settings')
       .upsert({
         id: 1,
-        name: form.name.trim(),
-        edition: form.edition.trim(),
-        location: form.location.trim(),
-        dates_label: form.dates_label.trim(),
-        organizer: form.organizer.trim(),
+        name: toUpper(form.name.trim()),
+        edition: toUpper(form.edition.trim()),
+        location: toUpper(form.location.trim()),
+        dates_label: toUpper(form.dates_label.trim()),
+        organizer: toUpper(form.organizer.trim()),
         contact_email: form.contact_email.trim(),
         contact_phone: form.contact_phone.trim() || null,
         registrations_open: form.registrations_open,
-        hero_note: form.hero_note.trim() || null,
-        rules_summary: form.rules_summary.trim() || null,
+        hero_note: toUpper(form.hero_note.trim()) || null,
+        rules_summary: toUpper(form.rules_summary.trim()) || null,
       });
     setSaving(false);
     if (updErr) {
@@ -79,28 +80,28 @@ export function SettingsTab({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="st-name" className="field-label">Nome torneo *</label>
-          <input id="st-name" required className="field-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input id="st-name" required className="field-input" value={form.name} onChange={(e) => setForm({ ...form, name: toUpper(e.target.value) })} />
         </div>
         <div>
           <label htmlFor="st-ed" className="field-label">Edizione *</label>
-          <input id="st-ed" required className="field-input" value={form.edition} onChange={(e) => setForm({ ...form, edition: e.target.value })} />
+          <input id="st-ed" required className="field-input" value={form.edition} onChange={(e) => setForm({ ...form, edition: toUpper(e.target.value) })} />
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="st-loc" className="field-label">Luogo / Impianto *</label>
-          <input id="st-loc" required className="field-input" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          <input id="st-loc" required className="field-input" value={form.location} onChange={(e) => setForm({ ...form, location: toUpper(e.target.value) })} />
         </div>
         <div>
           <label htmlFor="st-dates" className="field-label">Date manifestazione *</label>
-          <input id="st-dates" required className="field-input" value={form.dates_label} onChange={(e) => setForm({ ...form, dates_label: e.target.value })} />
+          <input id="st-dates" required className="field-input" value={form.dates_label} onChange={(e) => setForm({ ...form, dates_label: toUpper(e.target.value) })} />
         </div>
       </div>
 
       <div>
         <label htmlFor="st-org" className="field-label">Ente / Società organizzatrice *</label>
-        <input id="st-org" required className="field-input" value={form.organizer} onChange={(e) => setForm({ ...form, organizer: e.target.value })} />
+        <input id="st-org" required className="field-input" value={form.organizer} onChange={(e) => setForm({ ...form, organizer: toUpper(e.target.value) })} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -131,12 +132,12 @@ export function SettingsTab({
 
       <div>
         <label htmlFor="st-hero" className="field-label">Sottotitolo Home</label>
-        <textarea id="st-hero" className="field-textarea" value={form.hero_note} onChange={(e) => setForm({ ...form, hero_note: e.target.value })} />
+        <textarea id="st-hero" className="field-textarea" value={form.hero_note} onChange={(e) => setForm({ ...form, hero_note: toUpper(e.target.value) })} />
       </div>
 
       <div>
         <label htmlFor="st-rules" className="field-label">Sintesi regolamento (mostrata in Home)</label>
-        <textarea id="st-rules" className="field-textarea" value={form.rules_summary} onChange={(e) => setForm({ ...form, rules_summary: e.target.value })} />
+        <textarea id="st-rules" className="field-textarea" value={form.rules_summary} onChange={(e) => setForm({ ...form, rules_summary: toUpper(e.target.value) })} />
       </div>
 
       <div className="flex justify-end">

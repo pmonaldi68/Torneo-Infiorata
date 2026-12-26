@@ -6,7 +6,7 @@ import { Badge, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
 import { buildBulletinsExport } from '../../lib/export';
-import { BULLETIN_TYPE_META, formatDate } from '../../lib/format';
+import { BULLETIN_TYPE_META, formatDate, toUpper } from '../../lib/format';
 import { buildDisciplinaryDraftText, computeDisciplineSummaries } from '../../lib/tournament';
 import type { Bulletin, BulletinType } from '../../types';
 
@@ -70,10 +70,10 @@ export function BulletinsTab({
     setEditing(null);
     setForm({
       number: nextNumber(),
-      title: draft.title,
+      title: toUpper(draft.title),
       category_id: catId,
       bulletin_type: 'disciplinary',
-      body: draft.body,
+      body: toUpper(draft.body),
       is_published: false,
       is_pinned: false,
     });
@@ -83,11 +83,11 @@ export function BulletinsTab({
   function openEdit(b: Bulletin) {
     setEditing(b);
     setForm({
-      number: b.number,
-      title: b.title,
+      number: toUpper(b.number),
+      title: toUpper(b.title),
       category_id: b.category_id ?? '',
       bulletin_type: b.bulletin_type,
-      body: b.body,
+      body: toUpper(b.body),
       is_published: b.is_published,
       is_pinned: b.is_pinned,
     });
@@ -98,11 +98,11 @@ export function BulletinsTab({
     e.preventDefault();
     setError(null);
     const payload = {
-      number: form.number.trim(),
-      title: form.title.trim(),
+      number: toUpper(form.number.trim()),
+      title: toUpper(form.title.trim()),
       category_id: form.category_id || null,
       bulletin_type: form.bulletin_type,
-      body: form.body.trim(),
+      body: toUpper(form.body.trim()),
       is_published: form.is_published,
       is_pinned: form.is_pinned,
       published_at: form.is_published ? editing?.published_at ?? new Date().toISOString() : null,
@@ -265,7 +265,7 @@ export function BulletinsTab({
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label htmlFor="bf-num" className="field-label">Numero protocollo *</label>
-              <input id="bf-num" required className="field-input" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} placeholder="CU n. 4/2026" />
+              <input id="bf-num" required className="field-input" value={form.number} onChange={(e) => setForm({ ...form, number: toUpper(e.target.value) })} placeholder="CU n. 4/2026" />
             </div>
             <div>
               <label htmlFor="bf-type" className="field-label">Tipologia *</label>
@@ -286,12 +286,12 @@ export function BulletinsTab({
 
           <div>
             <label htmlFor="bf-title" className="field-label">Oggetto / Titolo *</label>
-            <input id="bf-title" required className="field-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            <input id="bf-title" required className="field-input" value={form.title} onChange={(e) => setForm({ ...form, title: toUpper(e.target.value) })} />
           </div>
 
           <div>
             <label htmlFor="bf-body" className="field-label">Testo del comunicato *</label>
-            <textarea id="bf-body" required rows={10} className="field-textarea min-h-56 font-sans" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
+            <textarea id="bf-body" required rows={10} className="field-textarea min-h-56 font-sans" value={form.body} onChange={(e) => setForm({ ...form, body: toUpper(e.target.value) })} />
           </div>
 
           <div className="flex flex-wrap gap-5">
