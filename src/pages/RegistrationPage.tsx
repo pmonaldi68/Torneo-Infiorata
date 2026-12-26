@@ -1,0 +1,414 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, ClipboardPen, Lock } from 'lucide-react';
+import { useTournamentData } from '../context/TournamentDataContext';
+import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { supabase } from '../lib/supabase';
+import { formatEuro } from '../lib/format';
+import { generateReferenceCode } from '../lib/tournament';
+
+export function RegistrationPage() {
+  const { settings, categories, teams, loading, error, refresh } = useTournamentData();
+  const activeCategories = categories.filter((c) => c.is_active);
+
+  const [categoryId, setCategoryId] = useState('');
+  const [clubName, setClubName] = useState('');
+  const [teamName, setTeamName] = useState('');
+  const [city, setCity] = useState('');
+  const [colors, setColors] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [playersCount, setPlayersCount] = useState('');
+  const [notes, setNotes] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    referenceCode: string;
+    teamName: string;
+    categoryName: string;
+  } | null>(null);
+
+  const selectedCategory = activeCategories.find((c) => c.id === categoryId) ?? null;
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (honeypot.trim() !== '') return; // bot guard
+
+    setSubmitError(null);
+    const chosenCat = activeCategories.find((c) => c.id === categoryId);
+    if (!chosenCat) {
+      setSubmitError('Seleziona una categoria valida.');
+      document.getElementById('reg-cat')?.focus();
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const referenceCode = generateReferenceCode();
+      const parsedPlayers = playersCount.trim() ? Number(playersCount) : null;
+
+      // IMPORTANT: Use minimal return (no .select()) because anon cannot SELECT registrations (protects PII).
+      const { error: insErr } = await supabase.from('registrations').insert({
+        reference_code: referenceCode,
+        category_id: categoryId,
+        club_name: clubName.trim(),
+        team_name: teamName.trim(),
+        city: city.trim(),
+        colors: colors.trim() || null,
+        contact_name: contactName.trim(),
+        contact_email: contactEmail.trim(),
+        contact_phone: contactPhone.trim(),
+        players_count: parsedPlayers,
+        notes: notes.trim() || null,
+        status: 'pending',
+        payment_status: 'unpaid',
+        admin_notes: null,
+      });
+
+      if (insErr) throw insErr;
+
+      setReceipt({
+        referenceCode,
+        teamName: teamName.trim(),
+        categoryName: chosenCat.name,
+      });
+      setClubName('');
+      setTeamName('');
+      setCity('');
+      setColors('');
+      setContactName('');
+      setContactEmail('');
+      setContactPhone('');
+      setPlayersCount('');
+      setNotes('');
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Impossibile inviare la richiesta al momento. Riprova tra qualche minuto.';
+      setSubmitError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (loading && activeCategories.length === 0) return <LoadingState />;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader
+        eyebrow="Partecipazione"
+        title="Richiesta di iscrizione"
+        description="Invia la domanda di partecipazione per la tua società. Il Comitato Organizzatore confermerà l'iscrizione dopo la verifica dei posti disponibili."
+      />
+
+      {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
+
+      {settings && !settings.registrations_open ? (
+        <div className="flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50 px-6 py-12 text-center">
+          <Lock className="h-10 w-10 text-amber-700" aria-hidden="true" />
+          <h2 className="mt-3 font-display text-xl font-bold text-amber-950">
+            Iscrizioni attualmente chiuse
+          </h2>
+          <p className="mt-2 max-w-md text-sm text-amber-900">
+            Il termine per l&apos;invio di nuove richieste è al momento chiuso. Per informazioni
+            urgente contatta la segreteria all&apos;indirizzo{' '}
+            <span className="font-semibold">{settings.contact_email}</span>.
+          </p>
+        </div>
+      ) : receipt ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm"
+        >
+          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
+          <h2 className="mt-3 font-display text-2xl font-extrabold text-slate-900">
+            Richiesta inviata con successo!
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            La domanda per <strong>{receipt.teamName}</strong> ({receipt.categoryName}) è stata
+            registrata con stato <strong>In attesa di conferma</strong>.
+          </p>
+          <div className="mx-auto mt-5 max-w-xs rounded-xl bg-pitch-50 px-5 py-4 ring-1 ring-pitch-200">
+            <div className="text-xs font-bold tracking-wider text-pitch-800 uppercase">
+              Codice pratica
+            </div>
+            <div className="mt-1 font-display text-2xl font-extrabold text-pitch-950 select-all">
+              {receipt.referenceCode}
+            </div>
+          </div>
+          <p className="mt-4 text-xs text-slate-500">
+            Conserva questo codice per eventuali comunicazioni con la segreteria del torneo.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReceipt(null)}
+              className="rounded-xl bg-pitch-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-pitch-800 cursor-pointer"
+            >
+              Invia un&apos;altra richiesta
+            </button>
+            <Link
+              to="/classifiche"
+              className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-200"
+            >
+              Torna al torneo
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          aria-label="Modulo richiesta di iscrizione squadra"
+          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+        >
+          {submitError && <ErrorBanner message={submitError} />}
+
+          {/* Invisible anti-spam honeypot */}
+          <div className="visually-hidden" aria-hidden="true">
+            <label htmlFor="website-hp">Lascia vuoto</label>
+            <input
+              id="website-hp"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </div>
+
+          <fieldset className="space-y-4">
+            <legend className="font-display text-base font-bold text-slate-900">
+              1. Categoria e dati squadra
+            </legend>
+
+            <div>
+              <label htmlFor="reg-cat" className="field-label">
+                Categoria <span aria-hidden="true" className="text-rose-600">*</span>
+              </label>
+              <select
+                id="reg-cat"
+                name="category_id"
+                required
+                className="field-select"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+              >
+                <option value="">Seleziona una categoria...</option>
+                {activeCategories.map((c) => {
+                  const confirmed = teams.filter((t) => t.category_id === c.id).length;
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.format}) — {confirmed}/{c.max_teams} confermate
+                    </option>
+                  );
+                })}
+              </select>
+              {selectedCategory && (
+                <p className="mt-1.5 text-xs text-slate-600">
+                  Annate: <strong>{selectedCategory.birth_years ?? 'aperte'}</strong> · Durata:{' '}
+                  <strong>{selectedCategory.match_duration_min} min</strong> · Quota iscrizione:{' '}
+                  <strong>
+                    {selectedCategory.registration_fee > 0
+                      ? formatEuro(selectedCategory.registration_fee)
+                      : 'Gratuita'}
+                  </strong>
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reg-club" className="field-label">
+                  Società sportiva <span aria-hidden="true" className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="reg-club"
+                  name="club_name"
+                  type="text"
+                  required
+                  minLength={2}
+                  autoComplete="organization"
+                  placeholder="Es. ASD Foligno Giovani"
+                  className="field-input"
+                  value={clubName}
+                  onChange={(e) => setClubName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="reg-team" className="field-label">
+                  Nome squadra nel torneo <span aria-hidden="true" className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="reg-team"
+                  name="team_name"
+                  type="text"
+                  required
+                  minLength={2}
+                  placeholder="Es. Foligno Giovani Blu"
+                  className="field-input"
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-1">
+                <label htmlFor="reg-city" className="field-label">
+                  Città / Provincia <span aria-hidden="true" className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="reg-city"
+                  name="city"
+                  type="text"
+                  required
+                  minLength={2}
+                  autoComplete="address-level2"
+                  placeholder="Es. Spello (PG)"
+                  className="field-input"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="reg-colors" className="field-label">
+                  Colori sociali
+                </label>
+                <input
+                  id="reg-colors"
+                  name="colors"
+                  type="text"
+                  placeholder="Es. Bianco-Azzurro"
+                  className="field-input"
+                  value={colors}
+                  onChange={(e) => setColors(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="reg-players" className="field-label">
+                  N° indicativo atleti
+                </label>
+                <input
+                  id="reg-players"
+                  name="players_count"
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={40}
+                  placeholder="Es. 16"
+                  className="field-input"
+                  value={playersCount}
+                  onChange={(e) => setPlayersCount(e.target.value)}
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-4 border-t border-slate-100 pt-5">
+            <legend className="font-display text-base font-bold text-slate-900">
+              2. Referente della società
+            </legend>
+            <p className="text-xs text-slate-500">
+              I recapiti email e telefono saranno visibili esclusivamente al Comitato Organizzatore
+              e non saranno pubblicati online.
+            </p>
+
+            <div>
+              <label htmlFor="reg-contact" className="field-label">
+                Nome e cognome referente <span aria-hidden="true" className="text-rose-600">*</span>
+              </label>
+              <input
+                id="reg-contact"
+                name="contact_name"
+                type="text"
+                required
+                minLength={2}
+                autoComplete="name"
+                className="field-input"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="reg-email" className="field-label">
+                  Email <span aria-hidden="true" className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="reg-email"
+                  name="contact_email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="segreteria@societa.it"
+                  className="field-input"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="reg-phone" className="field-label">
+                  Telefono / WhatsApp <span aria-hidden="true" className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="reg-phone"
+                  name="contact_phone"
+                  type="tel"
+                  required
+                  minLength={6}
+                  autoComplete="tel"
+                  inputMode="tel"
+                  placeholder="333 1234567"
+                  className="field-input"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-notes" className="field-label">
+                Note o esigenze particolari
+              </label>
+              <textarea
+                id="reg-notes"
+                name="notes"
+                className="field-textarea"
+                placeholder="Es. orari preferiti, presenza di più squadre della stessa società, pullman..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+          </fieldset>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+            <span className="text-xs text-slate-500">
+              I campi contrassegnati con <span className="text-rose-600">*</span> sono obbligatori.
+            </span>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-pitch-900 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
+            >
+              <ClipboardPen className="h-4 w-4" aria-hidden="true" />
+              {submitting ? 'Invio in corso...' : 'Invia richiesta di iscrizione'}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

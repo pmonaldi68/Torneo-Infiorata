@@ -1,0 +1,386 @@
+import { useMemo, useState } from 'react';
+import { CheckCircle2, Clock, Mail, Phone, Trash2, XCircle } from 'lucide-react';
+import { useTournamentData } from '../../context/TournamentDataContext';
+import { supabase } from '../../lib/supabase';
+import { Badge, EmptyState, ErrorBanner } from '../../components/UI';
+import { ModalDialog } from '../../components/ModalDialog';
+import {
+  formatDate,
+  PAYMENT_STATUS_META,
+  REGISTRATION_STATUS_META,
+} from '../../lib/format';
+import type { PaymentStatus, Registration, RegistrationStatus } from '../../types';
+
+export function RegistrationsTab({
+  registrations,
+  onChanged,
+  notify,
+}: {
+  registrations: Registration[];
+  onChanged: () => Promise<void>;
+  notify: (msg: string) => void;
+}) {
+  const { categories, teams, categoryMap } = useTournamentData();
+  const [statusFilter, setStatusFilter] = useState<'all' | RegistrationStatus>('all');
+  const [catFilter, setCatFilter] = useState('all');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Registration | null>(null);
+  const [adminNotes, setAdminNotes] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
+
+  const filtered = useMemo(
+    () =>
+      registrations.filter(
+        (r) =>
+          (statusFilter === 'all' || r.status === statusFilter) &&
+          (catFilter === 'all' || r.category_id === catFilter),
+      ),
+    [registrations, statusFilter, catFilter],
+  );
+
+  const teamByRegId = useMemo(
+    () => new Set(teams.map((t) => t.registration_id).filter(Boolean)),
+    [teams],
+  );
+
+  async function confirmAndCreateTeam(reg: Registration) {
+    setBusyId(reg.id);
+    setError(null);
+    try {
+      const { error: updErr } = await supabase
+        .from('registrations')
+        .update({ status: 'confirmed' })
+        .eq('id', reg.id);
+      if (updErr) throw updErr;
+
+      if (!teamByRegId.has(reg.id)) {
+        const { error: teamErr } = await supabase.from('teams').insert({
+          category_id: reg.category_id,
+          registration_id: reg.id,
+          name: reg.team_name,
+          club_name: reg.club_name,
+          city: reg.city,
+          colors: reg.colors,
+        });
+        if (teamErr && !teamErr.message.toLowerCase().includes('duplicate')) {
+          throw teamErr;
+        }
+      }
+
+      await onChanged();
+      notify(`Iscrizione confermata e squadra "${reg.team_name}" aggiunta al torneo.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore durante la conferma.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function updateStatus(reg: Registration, nextStatus: RegistrationStatus) {
+    setBusyId(reg.id);
+    setError(null);
+    try {
+      const { error: updErr } = await supabase
+        .from('registrations')
+        .update({ status: nextStatus })
+        .eq('id', reg.id);
+      if (updErr) throw updErr;
+      await onChanged();
+      notify(`Stato aggiornato a "${REGISTRATION_STATUS_META[nextStatus].label}".`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore aggiornamento stato.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveDetails() {
+    if (!editing) return;
+    setBusyId(editing.id);
+    setError(null);
+    try {
+      const { error: updErr } = await supabase
+        .from('registrations')
+        .update({
+          payment_status: paymentStatus,
+          admin_notes: adminNotes.trim() || null,
+        })
+        .eq('id', editing.id);
+      if (updErr) throw updErr;
+      setEditing(null);
+      await onChanged();
+      notify('Dettagli richiesta aggiornati.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore salvataggio dettagli.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteRegistration(reg: Registration) {
+    if (!window.confirm(`Eliminare la richiesta di "${reg.team_name}" (${reg.reference_code})?`)) {
+      return;
+    }
+    setBusyId(reg.id);
+    setError(null);
+    try {
+      const { error: delErr } = await supabase.from('registrations').delete().eq('id', reg.id);
+      if (delErr) throw delErr;
+      await onChanged();
+      notify('Richiesta eliminata.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Errore eliminazione.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {error && <ErrorBanner message={error} />}
+
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="adm-reg-status" className="field-label">
+            Stato richiesta
+          </label>
+          <select
+            id="adm-reg-status"
+            className="field-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'all' | RegistrationStatus)}
+          >
+            <option value="all">Tutte ({registrations.length})</option>
+            {(Object.keys(REGISTRATION_STATUS_META) as RegistrationStatus[]).map((st) => (
+              <option key={st} value={st}>
+                {REGISTRATION_STATUS_META[st].label} (
+                {registrations.filter((r) => r.status === st).length})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="adm-reg-cat" className="field-label">
+            Categoria
+          </label>
+          <select
+            id="adm-reg-cat"
+            className="field-select"
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+          >
+            <option value="all">Tutte le categorie</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Clock className="h-6 w-6" aria-hidden="true" />}
+          title="Nessuna richiesta trovata"
+          description="Le richieste inviate dal modulo pubblico appariranno automaticamente qui."
+        />
+      ) : (
+        <div className="grid gap-4">
+          {filtered.map((reg) => {
+            const cat = categoryMap.get(reg.category_id);
+            const isBusy = busyId === reg.id;
+            const hasTeam = teamByRegId.has(reg.id);
+            return (
+              <article
+                key={reg.id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+                        {reg.reference_code}
+                      </span>
+                      <Badge className={REGISTRATION_STATUS_META[reg.status].className}>
+                        {REGISTRATION_STATUS_META[reg.status].label}
+                      </Badge>
+                      <Badge className={PAYMENT_STATUS_META[reg.payment_status].className}>
+                        {PAYMENT_STATUS_META[reg.payment_status].label}
+                      </Badge>
+                      {cat && (
+                        <Badge className="border-pitch-200 bg-pitch-50 text-pitch-900">
+                          {cat.name}
+                        </Badge>
+                      )}
+                    </div>
+                    <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
+                      {reg.team_name}
+                    </h3>
+                    <p className="text-sm text-slate-600">
+                      {reg.club_name} · {reg.city}
+                      {reg.colors ? ` · ${reg.colors}` : ''}
+                      {reg.players_count ? ` · ~${reg.players_count} atleti` : ''}
+                    </p>
+                  </div>
+                  <span className="text-xs text-slate-500">
+                    Inviata il {formatDate(reg.created_at)}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-700">
+                  <span className="font-semibold">Referente: {reg.contact_name}</span>
+                  <a
+                    href={`mailto:${reg.contact_email}`}
+                    className="inline-flex items-center gap-1 text-pitch-800 hover:underline"
+                  >
+                    <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                    {reg.contact_email}
+                  </a>
+                  <a
+                    href={`tel:${reg.contact_phone}`}
+                    className="inline-flex items-center gap-1 text-pitch-800 hover:underline"
+                  >
+                    <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                    {reg.contact_phone}
+                  </a>
+                </div>
+
+                {reg.notes && (
+                  <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                    <strong>Note società:</strong> {reg.notes}
+                  </p>
+                )}
+                {reg.admin_notes && (
+                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <strong>Note interne:</strong> {reg.admin_notes}
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  {reg.status !== 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void confirmAndCreateTeam(reg)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Conferma e crea squadra
+                    </button>
+                  )}
+                  {reg.status === 'confirmed' && hasTeam && (
+                    <span className="text-xs font-semibold text-emerald-700">
+                      ✓ Squadra presente in elenco
+                    </span>
+                  )}
+                  {reg.status !== 'waitlist' && reg.status !== 'confirmed' && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void updateStatus(reg, 'waitlist')}
+                      className="rounded-xl bg-sky-100 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-200 cursor-pointer"
+                    >
+                      Lista d&apos;attesa
+                    </button>
+                  )}
+                  {reg.status !== 'rejected' && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void updateStatus(reg, 'rejected')}
+                      className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Rifiuta
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditing(reg);
+                      setPaymentStatus(reg.payment_status);
+                      setAdminNotes(reg.admin_notes ?? '');
+                    }}
+                    className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer"
+                  >
+                    Pagamento / Note
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void deleteRegistration(reg)}
+                    aria-label={`Elimina richiesta ${reg.team_name}`}
+                    className="ml-auto inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <ModalDialog
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title={editing ? `Gestisci pratica ${editing.reference_code}` : 'Dettagli richiesta'}
+        maxWidthClass="max-w-lg"
+      >
+        {editing && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Squadra: <strong>{editing.team_name}</strong> ({editing.club_name})
+            </p>
+            <div>
+              <label htmlFor="edit-pay" className="field-label">
+                Stato pagamento quota
+              </label>
+              <select
+                id="edit-pay"
+                className="field-select"
+                value={paymentStatus}
+                onChange={(e) => setPaymentStatus(e.target.value as PaymentStatus)}
+              >
+                <option value="unpaid">Da saldare</option>
+                <option value="partial">Acconto versato</option>
+                <option value="paid">Pagata interamente</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit-adm-notes" className="field-label">
+                Note interne organizzatore
+              </label>
+              <textarea
+                id="edit-adm-notes"
+                className="field-textarea"
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+                placeholder="Es. bonifico ricevuto il..., attesa lista atleti..."
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveDetails()}
+                className="rounded-xl bg-pitch-900 px-5 py-2 text-sm font-bold text-white hover:bg-pitch-800 cursor-pointer"
+              >
+                Salva
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalDialog>
+    </div>
+  );
+}

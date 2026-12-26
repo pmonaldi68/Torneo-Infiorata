@@ -1,0 +1,259 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Trophy, Users } from 'lucide-react';
+import { useTournamentData } from '../context/TournamentDataContext';
+import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { computeStandings } from '../lib/tournament';
+
+export function StandingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    categories,
+    groups,
+    groupTeams,
+    teams,
+    matches,
+    disciplineEvents,
+    loading,
+    error,
+    refresh,
+  } = useTournamentData();
+
+  const activeCategories = useMemo(() => categories.filter((c) => c.is_active), [categories]);
+  const [selectedCatId, setSelectedCatId] = useState<string>(searchParams.get('cat') ?? '');
+
+  useEffect(() => {
+    if (!selectedCatId && activeCategories.length > 0) {
+      setSelectedCatId(activeCategories[0].id);
+    }
+  }, [activeCategories, selectedCatId]);
+
+  const selectedCategory = activeCategories.find((c) => c.id === selectedCatId) ?? null;
+
+  const categoryGroups = useMemo(
+    () => groups.filter((g) => g.category_id === selectedCatId),
+    [groups, selectedCatId],
+  );
+
+  const categoryTeams = useMemo(
+    () => teams.filter((t) => t.category_id === selectedCatId),
+    [teams, selectedCatId],
+  );
+
+  if (loading && activeCategories.length === 0) return <LoadingState />;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Classifiche live"
+        title="Gironi e classifiche"
+        description="Calcolo automatico dai risultati ufficiali. Criteri in caso di parità: punti, scontro diretto, differenza reti, gol fatti, fair play."
+      />
+
+      {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
+
+      {/* Category tabs */}
+      {activeCategories.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Seleziona categoria"
+          className="tab-scroller border-b border-slate-200"
+        >
+          {activeCategories.map((cat) => {
+            const selected = cat.id === selectedCatId;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  setSelectedCatId(cat.id);
+                  setSearchParams({ cat: cat.id });
+                }}
+                className="tab-btn"
+              >
+                {cat.name}{' '}
+                <span className="ml-1 text-xs font-normal text-slate-500">({cat.format})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {!selectedCategory ? (
+        <EmptyState
+          icon={<Trophy className="h-6 w-6" aria-hidden="true" />}
+          title="Nessuna categoria attiva"
+          description="Le categorie del torneo saranno disponibili non appena pubblicate dagli organizzatori."
+        />
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
+            <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
+              Vittoria: {selectedCategory.win_points} pt
+            </span>
+            <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
+              Pareggio: {selectedCategory.draw_points} pt
+            </span>
+            <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
+              Sconfitta: {selectedCategory.loss_points} pt
+            </span>
+            <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
+              Durata gara: {selectedCategory.match_duration_min} min
+            </span>
+          </div>
+
+          {categoryGroups.length === 0 ? (
+            <div className="space-y-4">
+              <EmptyState
+                icon={<Users className="h-6 w-6" aria-hidden="true" />}
+                title="Gironi non ancora sorteggiati"
+                description={`Sono presenti ${categoryTeams.length} squadre confermate nella categoria ${selectedCategory.name}. I gironi e le classifiche appariranno qui appena pubblicati.`}
+              />
+              {categoryTeams.length > 0 && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    Squadre iscritte e confermate ({categoryTeams.length})
+                  </h2>
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {categoryTeams.map((t) => (
+                      <div key={t.id} className="rounded-xl border border-slate-200 px-3.5 py-2.5">
+                        <div className="font-semibold text-slate-900">{t.name}</div>
+                        <div className="text-xs text-slate-500">
+                          {t.club_name}
+                          {t.city ? ` · ${t.city}` : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {categoryGroups.map((group) => {
+                const assignedIds = new Set(
+                  groupTeams.filter((gt) => gt.group_id === group.id).map((gt) => gt.team_id),
+                );
+                const groupTeamList = teams.filter((t) => assignedIds.has(t.id));
+                const groupMatches = matches.filter((m) => m.group_id === group.id);
+                const rows = computeStandings(
+                  groupTeamList,
+                  groupMatches,
+                  selectedCategory,
+                  disciplineEvents.filter((e) => e.published),
+                );
+                const captionId = `standing-${group.id}`;
+
+                return (
+                  <section key={group.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h2
+                        id={captionId}
+                        className="font-display text-lg font-bold text-slate-900"
+                      >
+                        {selectedCategory.name} — {group.name}
+                      </h2>
+                      <span className="text-xs font-medium text-slate-500">
+                        {groupMatches.filter((m) => m.status === 'finished').length}/
+                        {groupMatches.length} gare giocate
+                      </span>
+                    </div>
+
+                    {rows.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                        Nessuna squadra assegnata a questo girone.
+                      </div>
+                    ) : (
+                      <div
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby={captionId}
+                        className="table-wrapper shadow-xs"
+                      >
+                        <table className="data-table">
+                          <caption className="visually-hidden">
+                            Classifica {selectedCategory.name} {group.name}
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th className="num w-12">#</th>
+                              <th>Squadra</th>
+                              <th className="num">Pti</th>
+                              <th className="num">G</th>
+                              <th className="num">V</th>
+                              <th className="num">N</th>
+                              <th className="num">P</th>
+                              <th className="num">GF</th>
+                              <th className="num">GS</th>
+                              <th className="num">DR</th>
+                              <th className="num" title="Fair Play (penalità: giallo=1, 2° giallo=2, rosso=3)">
+                                FP
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((r, idx) => (
+                              <tr key={r.team.id}>
+                                <td className="num">
+                                  <span
+                                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                                      idx < 2
+                                        ? 'bg-pitch-100 text-pitch-900'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {idx + 1}
+                                  </span>
+                                </td>
+                                <th scope="row" className="sticky-col">
+                                  <div>{r.team.name}</div>
+                                  <div className="text-xs font-normal text-slate-500">
+                                    {r.team.city ?? r.team.club_name}
+                                  </div>
+                                </th>
+                                <td className="num font-display text-base font-extrabold text-pitch-900">
+                                  {r.points}
+                                </td>
+                                <td className="num">{r.played}</td>
+                                <td className="num text-emerald-700">{r.won}</td>
+                                <td className="num text-slate-600">{r.drawn}</td>
+                                <td className="num text-rose-700">{r.lost}</td>
+                                <td className="num">{r.goalsFor}</td>
+                                <td className="num">{r.goalsAgainst}</td>
+                                <td className="num font-semibold">
+                                  {r.goalDiff > 0 ? `+${r.goalDiff}` : r.goalDiff}
+                                </td>
+                                <td className="num text-xs text-slate-600">
+                                  {r.yellowCards > 0 || r.redCards > 0 ? (
+                                    <span title={`Gialli: ${r.yellowCards}, Rossi: ${r.redCards}`}>
+                                      -{r.fairPlayPenalty}
+                                    </span>
+                                  ) : (
+                                    <span className="text-emerald-700">0</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+
+              <p className="text-xs text-slate-500">
+                Legenda: <strong>Pti</strong> Punti · <strong>G</strong> Giocate · <strong>V</strong>{' '}
+                Vinte · <strong>N</strong> Pareggiate · <strong>P</strong> Perse ·{' '}
+                <strong>GF/GS</strong> Gol Fatti/Subiti · <strong>DR</strong> Differenza Reti ·{' '}
+                <strong>FP</strong> Penalità Fair Play (minore è migliore).
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

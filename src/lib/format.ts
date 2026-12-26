@@ -1,0 +1,99 @@
+import type { BulletinType, CardType, MatchStatus, PaymentStatus, RegistrationStatus } from '../types';
+
+export function formatDateTime(iso: string | null): string {
+  if (!iso) return 'Da definire';
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat('it-IT', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatDate(iso: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  return new Intl.DateTimeFormat('it-IT', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function toLocalDatetimeInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function formatEuro(amount: number): string {
+  return new Intl.NumberFormat('it-IT', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(amount);
+}
+
+export const MATCH_STATUS_META: Record<MatchStatus, { label: string; className: string }> = {
+  scheduled: { label: 'Programmata', className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  live: { label: 'IN CORSO', className: 'bg-red-100 text-red-700 border-red-200 animate-pulse' },
+  finished: { label: 'Finale', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  postponed: { label: 'Rinviata', className: 'bg-amber-100 text-amber-800 border-amber-200' },
+  cancelled: { label: 'Annullata', className: 'bg-zinc-200 text-zinc-700 border-zinc-300' },
+};
+
+export const REGISTRATION_STATUS_META: Record<RegistrationStatus, { label: string; className: string }> = {
+  pending: { label: 'In attesa', className: 'bg-amber-100 text-amber-800 border-amber-200' },
+  confirmed: { label: 'Confermata', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  waitlist: { label: 'Lista d’attesa', className: 'bg-sky-100 text-sky-800 border-sky-200' },
+  rejected: { label: 'Rifiutata', className: 'bg-rose-100 text-rose-800 border-rose-200' },
+};
+
+export const PAYMENT_STATUS_META: Record<PaymentStatus, { label: string; className: string }> = {
+  unpaid: { label: 'Da saldare', className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  partial: { label: 'Acconto', className: 'bg-amber-100 text-amber-800 border-amber-200' },
+  paid: { label: 'Pagata', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+};
+
+export const CARD_META: Record<CardType, { label: string; short: string; className: string; swatch: string }> = {
+  yellow: {
+    label: 'Ammonizione',
+    short: 'Giallo',
+    className: 'bg-amber-100 text-amber-900 border-amber-300',
+    swatch: 'bg-amber-400 border-amber-600',
+  },
+  double_yellow: {
+    label: 'Doppia ammonizione',
+    short: '2° Giallo',
+    className: 'bg-orange-100 text-orange-900 border-orange-300',
+    swatch: 'bg-gradient-to-br from-amber-400 via-amber-400 to-red-600 border-red-700',
+  },
+  red: {
+    label: 'Espulsione diretta',
+    short: 'Rosso',
+    className: 'bg-rose-100 text-rose-900 border-rose-300',
+    swatch: 'bg-red-600 border-red-800',
+  },
+  warning: {
+    label: 'Richiamo / Diffida',
+    short: 'Richiamo',
+    className: 'bg-sky-100 text-sky-900 border-sky-300',
+    swatch: 'bg-sky-500 border-sky-700',
+  },
+};
+
+export const BULLETIN_TYPE_META: Record<BulletinType, { label: string; className: string }> = {
+  official: { label: 'Ufficiale', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  disciplinary: { label: 'Disciplinare', className: 'bg-rose-100 text-rose-800 border-rose-200' },
+  schedule: { label: 'Calendario', className: 'bg-sky-100 text-sky-800 border-sky-200' },
+  notice: { label: 'Avviso', className: 'bg-amber-100 text-amber-800 border-amber-200' },
+  results: { label: 'Risultati', className: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+};
+
+export const ROLE_TYPE_LABELS = {
+  player: 'Calciatore',
+  coach: 'Allenatore',
+  staff: 'Dirigente / Staff',
+} as const;

@@ -1,0 +1,408 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  CalendarDays,
+  ClipboardCheck,
+  Copy,
+  Eye,
+  EyeOff,
+  FileText,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useTournamentData } from '../../context/TournamentDataContext';
+import { supabase } from '../../lib/supabase';
+import { ErrorBanner, LoadingState, PageHeader } from '../../components/UI';
+import { computeDisciplineSummaries } from '../../lib/tournament';
+import type { Registration } from '../../types';
+import { RegistrationsTab } from './RegistrationsTab';
+import { CategoriesPitchesTab } from './CategoriesPitchesTab';
+import { TeamsGroupsTab } from './TeamsGroupsTab';
+import { MatchesTab } from './MatchesTab';
+import { DisciplineTab } from './DisciplineTab';
+import { BulletinsTab } from './BulletinsTab';
+import { SettingsTab } from './SettingsTab';
+
+type AdminTab =
+  | 'overview'
+  | 'registrations'
+  | 'categories'
+  | 'teams'
+  | 'matches'
+  | 'discipline'
+  | 'bulletins'
+  | 'settings';
+
+const ADMIN_TABS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
+  { id: 'overview', label: 'Riepilogo', icon: LayoutDashboard },
+  { id: 'registrations', label: 'Iscrizioni', icon: ClipboardCheck },
+  { id: 'categories', label: 'Categorie & Campi', icon: Layers },
+  { id: 'teams', label: 'Squadre & Gironi', icon: Users },
+  { id: 'matches', label: 'Calendario & Gare', icon: CalendarDays },
+  { id: 'discipline', label: 'Disciplina', icon: ShieldAlert },
+  { id: 'bulletins', label: 'Comunicati', icon: FileText },
+  { id: 'settings', label: 'Impostazioni', icon: Settings },
+];
+
+export function AdminPage() {
+  const { user, isAdmin, loading: authLoading, signIn, signOut, recheckAdmin } = useAuth();
+  const { categories, teams, matches, disciplineEvents, bulletins, refresh } = useTournamentData();
+
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [regError, setRegError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Login form state
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3500);
+  }, []);
+
+  const loadRegistrations = useCallback(async () => {
+    if (!isAdmin) return;
+    setRegError(null);
+    const { data, error } = await supabase
+      .from('registrations')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) {
+      setRegError(error.message);
+    } else {
+      setRegistrations((data ?? []) as Registration[]);
+    }
+  }, [isAdmin]);
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([refresh(), loadRegistrations()]);
+  }, [refresh, loadRegistrations]);
+
+  useEffect(() => {
+    if (isAdmin) {
+      void loadRegistrations();
+      void refresh();
+    }
+  }, [isAdmin, loadRegistrations, refresh]);
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    setLoginError(null);
+    setLoggingIn(true);
+    const { error } = await signIn(email.trim(), password);
+    if (error) setLoginError(error);
+    setLoggingIn(false);
+  }
+
+  if (authLoading) return <LoadingState label="Verifica accesso organizzatori..." />;
+
+  // Not signed in
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md py-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-pitch-100 text-pitch-900">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-slate-900">
+            Area Organizzatori
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Accedi con il tuo account amministratore per gestire iscrizioni, categorie, gironi,
+            risultati, disciplina e comunicati ufficiali.
+          </p>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            {loginError && <ErrorBanner message={loginError} />}
+
+            <div>
+              <label htmlFor="admin-email" className="field-label">
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                autoComplete="username"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="field-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-pwd" className="field-label">
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="admin-pwd"
+                  type={showPwd ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  className="field-input pr-11"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-pressed={showPwd}
+                  aria-label={showPwd ? 'Nascondi password' : 'Mostra password'}
+                  onClick={() => setShowPwd((v) => !v)}
+                  className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  {showPwd ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loggingIn}
+              className="w-full rounded-xl bg-pitch-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
+            >
+              {loggingIn ? 'Accesso in corso...' : 'Accedi'}
+            </button>
+          </form>
+
+          <p className="mt-5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 ring-1 ring-slate-200">
+            Gli account amministratore vengono creati su Supabase Auth e autorizzati nella tabella{' '}
+            <code className="font-mono font-semibold">public.admins</code>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Signed in, but NOT in public.admins allowlist
+  if (!isAdmin) {
+    const sqlSnippet = `insert into public.admins (user_id, email, display_name) values ('${user.id}', '${user.email ?? ''}', 'Organizzatore');`;
+    return (
+      <div className="mx-auto max-w-xl py-8">
+        <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
+          <h1 className="font-display text-xl font-extrabold text-slate-900">
+            Account non ancora abilitato come amministratore
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Hai effettuato l&apos;accesso come <strong>{user.email}</strong>, ma il tuo utente non è
+            ancora inserito nell&apos;elenco <code className="font-mono">public.admins</code>.
+          </p>
+          <p className="mt-3 text-xs text-slate-600">
+            Esegui questa istruzione nel <strong>SQL Editor di Supabase</strong> per abilitarti:
+          </p>
+          <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs text-emerald-200">
+            {sqlSnippet}
+          </pre>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard.writeText(sqlSnippet)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer"
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              Copia SQL
+            </button>
+            <button
+              type="button"
+              onClick={() => void recheckAdmin()}
+              className="rounded-xl bg-pitch-900 px-4 py-2 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
+            >
+              Ricontrolla permessi
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="rounded-xl px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+            >
+              Esci
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // KPI metrics
+  const pendingCount = registrations.filter((r) => r.status === 'pending').length;
+  const finishedMatches = matches.filter((m) => m.status === 'finished').length;
+  const suspendedCount = computeDisciplineSummaries(disciplineEvents, categories).filter(
+    (s) => s.isSuspended,
+  ).length;
+  const draftBulletins = bulletins.filter((b) => !b.is_published).length;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={`Organizzatore: ${user.email}`}
+        title="Pannello di gestione torneo"
+        description="Tutte le modifiche vengono salvate su Supabase e pubblicate istantaneamente online."
+        actions={
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Esci
+          </button>
+        }
+      />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 bottom-4 z-50 rounded-xl bg-pitch-950 px-4 py-3 text-sm font-semibold text-white shadow-xl ring-1 ring-emerald-400/30"
+        >
+          {toast}
+        </div>
+      )}
+
+      {regError && <ErrorBanner message={`Iscrizioni: ${regError}`} onRetry={() => void loadRegistrations()} />}
+
+      {/* Admin tab navigation */}
+      <div
+        role="tablist"
+        aria-label="Sezioni amministrazione"
+        className="tab-scroller border-b border-slate-200"
+      >
+        {ADMIN_TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className="tab-btn inline-flex items-center gap-1.5"
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+            {id === 'registrations' && pendingCount > 0 && (
+              <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[0.68rem] font-extrabold text-white">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {tab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                label: 'Richieste in attesa',
+                value: pendingCount,
+                sub: `${registrations.length} totali`,
+                action: () => setTab('registrations'),
+                tone: pendingCount > 0 ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-white',
+              },
+              {
+                label: 'Squadre confermate',
+                value: teams.length,
+                sub: `${categories.filter((c) => c.is_active).length} categorie attive`,
+                action: () => setTab('teams'),
+                tone: 'border-slate-200 bg-white',
+              },
+              {
+                label: 'Gare concluse',
+                value: `${finishedMatches}/${matches.length}`,
+                sub: 'Risultati e classifiche live',
+                action: () => setTab('matches'),
+                tone: 'border-slate-200 bg-white',
+              },
+              {
+                label: 'Squalificati attivi',
+                value: suspendedCount,
+                sub: `${draftBulletins} comunicati in bozza`,
+                action: () => setTab('discipline'),
+                tone: suspendedCount > 0 ? 'border-rose-200 bg-rose-50/60' : 'border-slate-200 bg-white',
+              },
+            ].map((card) => (
+              <button
+                key={card.label}
+                type="button"
+                onClick={card.action}
+                className={`rounded-2xl border p-5 text-left shadow-xs transition hover:border-pitch-400 cursor-pointer ${card.tone}`}
+              >
+                <div className="text-xs font-bold tracking-wide text-slate-600 uppercase">
+                  {card.label}
+                </div>
+                <div className="mt-2 font-display text-3xl font-extrabold text-slate-900">
+                  {card.value}
+                </div>
+                <div className="mt-1 text-xs text-slate-500">{card.sub}</div>
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="font-display text-base font-bold text-slate-900">Azioni rapide</h2>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => setTab('registrations')}
+                className="rounded-xl bg-pitch-900 px-4 py-2 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
+              >
+                Gestisci richieste iscrizione
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('matches')}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer"
+              >
+                Inserisci risultati / genera calendario
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('discipline')}
+                className="rounded-xl bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-200 cursor-pointer"
+              >
+                Registra ammonizione / espulsione
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('bulletins')}
+                className="rounded-xl bg-sky-100 px-4 py-2 text-xs font-bold text-sky-900 hover:bg-sky-200 cursor-pointer"
+              >
+                Pubblica comunicato ufficiale
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'registrations' && (
+        <RegistrationsTab
+          registrations={registrations}
+          onChanged={refreshAll}
+          notify={showToast}
+        />
+      )}
+      {tab === 'categories' && <CategoriesPitchesTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'teams' && <TeamsGroupsTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'matches' && <MatchesTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'discipline' && <DisciplineTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'bulletins' && <BulletinsTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'settings' && <SettingsTab onChanged={refreshAll} notify={showToast} />}
+    </div>
+  );
+}
