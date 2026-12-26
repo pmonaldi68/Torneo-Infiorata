@@ -1,55 +1,85 @@
 # Torneo dell'Infiorata — Gestione Torneo Calcio Giovanile
 
-Applicazione web pubblicata su **GitHub Pages** (`React + Vite + TypeScript + Tailwind CSS v4`) con backend online su **Supabase** (PostgreSQL + Row Level Security + Auth).
+Applicazione web pubblicata su **GitHub Pages** (`React + Vite + TypeScript + Tailwind CSS v4`) con backend online su **Supabase** (PostgreSQL + Row Level Security + Auth). Identità visiva coordinata con lo stemma **Cynthia 1920** (blu reale, azzurro cielo e oro antico) e interfaccia minimale.
 
 ## Funzionalità principali
 
 ### Area pubblica
-- **Home**: panoramica del torneo, statistiche live, gare in corso, ultimi risultati, prossime partite e comunicati in evidenza.
+- **Home**: panoramica del torneo, statistiche, gare in corso, ultimi risultati, prossime gare (solo con orario futuro), comunicati in evidenza.
 - **Calendario & Risultati**: filtri per categoria, girone/fase finale, stato gara e ricerca per squadra o campo.
-- **Classifiche live**: calcolo automatico in tempo reale (`Pti, G, V, N, P, GF, GS, DR, FP`) con tie-break (punti, scontro diretto, differenza reti, gol fatti, fair play).
-- **Disciplina**: squalificati in corso, diffidati e storico ammonizioni/espulsioni pubblicati.
-- **Comunicati ufficiali**: albo comunicati con vista dettaglio e pulsante **Stampa / PDF**.
-- **Richiesta iscrizione**: modulo pubblico online con ricevuta immediata e codice pratica (`INF-2026-XXXX`). I recapiti delle società restano privati e visibili solo agli organizzatori.
+- **Classifiche**: calcolo automatico (`Pti, G, V, N, P, GF, GS, DR, FP`). In caso di parità tra più squadre si applica la **classifica avulsa** (punti, differenza reti e gol fatti negli scontri diretti tra le squadre appaiate), poi differenza reti generale, gol fatti, fair play e ordine alfabetico.
+- **Disciplina**: squalificati in corso, diffidati e storico dei provvedimenti pubblicati. Le ammonizioni generano automaticamente la giornata di squalifica al raggiungimento della soglia della categoria (ogni N gialli).
+- **Comunicati ufficiali**: albo comunicati con vista dettaglio e pulsante **Stampa / PDF**. Solo i comunicati pubblicati sono visibili pubblicamente.
+- **Richiesta iscrizione**: modulo pubblico con ricevuta immediata e codice pratica (`INF-2026-XXXX-XXX`); i recapiti delle società restano privati e visibili solo agli organizzatori.
 
 ### Area Organizzatori (`#/admin`)
-Accesso protetto tramite Supabase Auth + allowlist `public.admins`:
+Caricata in modo differito (*lazy*) e protetta tramite Supabase Auth + allowlist `public.admins`:
 - Gestione richieste di iscrizione (conferma con creazione automatica squadra, lista d'attesa, rifiuta, pagamento, note interne).
 - CRUD categorie giovanili e campi da gioco.
-- Gestione squadre, gironi e **sorteggio casuale**.
-- **Generatore automatico calendario girone all'italiana**, gestione gare fase finale e salvataggio rapido risultati inline.
-- Registrazione provvedimenti disciplinari con alert automatico per recidività ammonizioni e gestione giornate scontate.
-- Editor **comunicati ad hoc** con generatore automatico bozza disciplinare.
-- Impostazioni generali torneo (nome, date, sede, apertura/chiusura iscrizioni, regolamento).
+- Gestione squadre, gironi e **sorteggio casuale** (con pulizia delle gare dei gironi non più valide).
+- **Generatore automatico del calendario girone all'italiana**: una gara per ogni coppia di squadre, alternanza casa/trasferta bilanciata, distribuzione per giornata su tutti i campi evitando sovrapposizioni di campo/squadra; rigenerando un girone il vecchio calendario viene sostituito in modo sicuro.
+- Gestione gare e fase finale, salvataggio rapido dei risultati inline.
+- Registrazione provvedimenti disciplinari con **squalifica automatica alla soglia di ammonizioni** e gestione giornate scontate.
+- Editor comunicati con generatore automatico di bozza disciplinare (solo eventi pubblicati).
+- Impostazioni generali del torneo (nome, date, sede, apertura/chiusura iscrizioni, regolamento).
+- Esportazione dati in CSV e copia diretta per Google Sheets.
+
+## Sicurezza e database (Supabase)
+
+Lo schema completo, i vincoli e le policy **Row Level Security** sono versionati in:
+
+```text
+supabase/migrations/20260606000000_schema_and_rls.sql
+```
+
+Il file è idempotente e può essere eseguito dallo **SQL Editor di Supabase** oppure con Supabase CLI (`supabase db push`). In sintesi:
+- lettura pubblica dei soli dati di torneo e dei contenuti pubblicati (`bulletins.is_published = true`, `discipline_events.published = true`);
+- `registrations` e `admins` non sono leggibili pubblicamente;
+- inserimento pubblico in `registrations` consentito solo con stato `pending`, pagamento `unpaid`, note admin nulle, iscrizioni aperte e categoria attiva;
+- tutte le scritture gestionali richiedono un utente presente in `public.admins`.
+
+La migrazione è pensata per un database azzerato: `create table if not exists` crea le tabelle mancanti ma non modifica quelle già esistenti. Se il progetto Supabase contiene già tabelle create manualmente, eliminare prima le tabelle dello schema `public` (i dati attuali sono di esempio) e poi eseguire il file; include anche la riga base di `tournament_settings`.
 
 ## Configurazione primo amministratore
 
-1. Nel progetto Supabase (`bljyjjenfqypufteknkc`) vai su **Authentication → Users → Add user** e crea l'utente organizzatore (es. email + password).
-2. Copia l'`id` (`UUID`) dell'utente creato ed esegui nel **SQL Editor**:
+1. Nel progetto Supabase vai su **Authentication → Users → Add user** e crea l'utente organizzatore (email + password).
+2. Copia l'`id` (`UUID`) dell'utente e esegui nel **SQL Editor**:
 
 ```sql
 insert into public.admins (user_id, email, display_name)
-values ('INSERISCI-UUID-UTENTE', 'paolomonaldi@gmail.com', 'Organizzatore');
+values ('INSERISCI-UUID-UTENTE', 'tua-email@esempio.it', 'Organizzatore')
+on conflict (user_id) do nothing;
 ```
 
 3. Accedi su `/#/admin` con email e password.
 
 ## Sviluppo locale
 
+Requisiti: Node.js 22+.
+
 ```bash
 npm install
+cp .env.example .env.local   # poi inserisci URL e publishable key del progetto Supabase
 npm run dev
 ```
+
+In alternativa puoi impostare le variabili d'ambiente `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` nel terminale. Il file `.env.production` contiene la publishable key pubblica usata per la build di produzione; **non inserire mai la secret key o la service role key** nel frontend.
 
 Build di produzione:
 
 ```bash
 npm run typecheck
 npm run build
+npm run preview
 ```
 
 ## Deploy su GitHub Pages
 
-Il repository include il workflow `.github/workflows/deploy.yml`: ad ogni push su `main`, GitHub Actions compila il progetto e pubblica la cartella `dist/`.
+- Base path Vite: `/Torneo-Infiorata/` (`vite.config.ts`); routing con `HashRouter` (nessuna configurazione di rewrite necessaria).
+- Il workflow `.github/workflows/deploy.yml` esegue `npm ci`, typecheck, build e pubblica `dist/` a ogni push su `main` (o manualmente da *Actions → Run workflow*).
+- Le variabili `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` possono essere definite in **GitHub → Settings → Variables**; in assenza sono usati i valori pubblici di fallback del workflow.
+- In **GitHub → Settings → Pages → Source** seleziona **GitHub Actions**.
 
-Assicurati in **GitHub → Settings → Pages → Source** di selezionare **GitHub Actions**.
+## Note sui dati
+
+I dati attualmente presenti su Supabase sono di esempio e verranno azzerati. L'app non gestisce caricamento di immagini; lo stemma `public/logo-cynthia.png` viene servito da GitHub Pages tramite `${BASE_URL}` così da funzionare anche sul sottopercorso `/Torneo-Infiorata/`.

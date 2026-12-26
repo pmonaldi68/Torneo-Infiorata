@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { FileText, Pin, Printer } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { BrandLogo } from '../components/BrandLogo';
 import { ModalDialog } from '../components/ModalDialog';
 import { BULLETIN_TYPE_META, formatDate } from '../lib/format';
 import type { Bulletin, BulletinType } from '../types';
@@ -27,9 +28,14 @@ export function BulletinsPage() {
     [bulletins, typeFilter, catFilter],
   );
 
+  // Only published bulletins can be opened publicly (even via #/comunicati?id=...).
+  // The lookup intentionally ignores the type/category filters.
   const selectedBulletin: Bulletin | null = useMemo(
-    () => published.find((b) => b.id === selectedId) ?? bulletins.find((b) => b.id === selectedId) ?? null,
-    [published, bulletins, selectedId],
+    () =>
+      selectedId
+        ? bulletins.find((b) => b.id === selectedId && b.is_published) ?? null
+        : null,
+    [bulletins, selectedId],
   );
 
   if (loading && bulletins.length === 0) return <LoadingState />;
@@ -99,7 +105,7 @@ export function BulletinsPage() {
               <article
                 key={b.id}
                 className={`rounded-2xl border bg-white p-5 shadow-xs transition hover:border-pitch-300 ${
-                  b.is_pinned ? 'border-amber-300 ring-1 ring-amber-200/70' : 'border-slate-200'
+                  b.is_pinned ? 'border-petal-400 ring-1 ring-petal-200/70' : 'border-slate-200'
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -163,13 +169,16 @@ export function BulletinsPage() {
         {selectedBulletin && (
           <div className="print-sheet space-y-5">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <p className="text-xs font-bold tracking-wider text-pitch-800 uppercase">
-                  {settings?.name ?? "Torneo dell'Infiorata"} · {settings?.edition ?? 'Edizione 2026'}
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {settings?.organizer ?? 'Comitato Organizzatore'} — {settings?.location ?? 'Spello (PG)'}
-                </p>
+              <div className="flex items-center gap-3">
+                <BrandLogo className="h-14 w-auto shrink-0 object-contain" />
+                <div>
+                  <p className="text-xs font-bold tracking-wider text-pitch-900 uppercase">
+                    {settings?.name ?? "Torneo dell'Infiorata"} · {settings?.edition ?? 'Edizione 2026'}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {settings?.organizer ?? 'Comitato Organizzatore'} — {settings?.location ?? 'Spello (PG)'}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

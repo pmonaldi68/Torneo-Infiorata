@@ -208,27 +208,135 @@ export function MatchesTab({
       return;
     }
 
-    const pairs = generateRoundRobin(assignedIds);
-    const startMs = new Date(genStart).getTime();
-    const stepMs = Math.max(15, Number(genInterval)) * 60_000;
-
-    const rows = pairs.map((p, idx) => ({
-      category_id: grp.category_id,
-      group_id: grp.id,
-      round_name: `Giornata ${p.roundNumber}`,
-      round_number: p.roundNumber,
-      home_team_id: p.homeTeamId,
-      away_team_id: p.awayTeamId,
-      pitch_id: genPitchId || null,
-      kickoff_at: Number.isNaN(startMs) ? null : new Date(startMs + idx * stepMs).toISOString(),
-      status: 'scheduled' as MatchStatus,
-    }));
+    const oldGroupMatches = matches.filter((m) => m.group_id === grp.id);
+    if (oldGroupMatches.length > 0) {
+      const confirmed = window.confirm(
+        `Il girone "${grp.name}" ha già ${oldGroupMatches.length} gare: verranno eliminate e rigenerate (inclusi eventuali risultati inseriti). Continuare?`,
+      );
+      if (!confirmed) return;
+    }
 
     setError(null);
-    const { error: insErr } = await supabase.from('matches').insert(rows);
+    const cat = categoryMap.get(grp.category_id);
+    const pairs = generateRoundRobin(assignedIds);
+    const startMs = new Date(genStart).getTime();
+    const hasStart = !Number.isNaN(startMs);
+    const stepMs = Math.max(15, Number(genInterval) || 60) * 60_000;
+    const durationMs = Math.max(10, cat?.match_duration_min ?? 40) * 60_000;
+    // Each slot must be long enough to contain a whole match plus a short buffer.
+    const slotMs = Math.max(stepMs, durationMs + 5 * 60_000);
+
+    // A specific pitch is respected; otherwise matches are distributed across all pitches.
+    const pitchIds: Array<string | null> = genPitchId
+      ? [genPitchId]
+      : pitches.length > 0
+        ? pitches.map((p) => p.id)
+        : [null];
+
+    // Only matches outside the group being regenerated can conflict.
+    const occupied = matches
+      .filter((m) => m.id && m.group_id !== grp.id && m.kickoff_at)
+      .map((m) => ({
+        start: new Date(m.kickoff_at as string).getTime(),
+        end: new Date(m.kickoff_at as string).getTime() + durationMs,
+        pitch_id: m.pitch_id,
+        home_team_id: m.home_team_id,
+        away_team_id: m.away_team_id,
+      }))
+      .filter((m) => Number.isFinite(m.start));
+
+    const roundNumbers = Array.from(new Set(pairs.map((p) => p.roundNumber))).sort((a, b) => a - b);
+    const rows: Array<Record<string, unknown>> = [];
+    let cursor = hasStart ? startMs : null;
+
+    for (const roundNumber of roundNumbers) {
+      const roundPairs = pairs.filter((p) => p.roundNumber === roundNumber);
+      // Teams in the same round never meet twice: schedule the round in waves across pitches.
+      for (let i = 0; i < roundPairs.length; i += pitchIds.length) {
+        const wave = roundPairs.slice(i, i + pitchIds.length);
+        if (cursor === null) {
+          wave.forEach((p, j) => {
+            rows.push({
+              category_id: grp.category_id,
+              group_id: grp.id,
+              round_name: `Giornata ${roundNumber}`,
+              round_number: roundNumber,
+              home_team_id: p.homeTeamId,
+              away_team_id: p.awayTeamId,
+              pitch_id: pitchIds[j],
+              kickoff_at: null,
+              status: 'scheduled' as MatchStatus,
+            });
+          });
+          continue;
+        }
+
+        // Find the first free slot (no pitch overlap, no team already playing).
+        let guard = 0;
+        let conflict = true;
+        while (conflict && guard++ < 2000) {
+          conflict = false;
+          const slotEnd = cursor + durationMs;
+          for (let j = 0; j < wave.length && !conflict; j++) {
+            const p = wave[j];
+            const pitchId = pitchIds[j];
+            for (const o of occupied) {
+              if (!(cursor < o.end && o.start < slotEnd)) continue;
+              const samePitch = pitchId !== null && o.pitch_id === pitchId;
+              const sameTeam =
+                o.home_team_id === p.homeTeamId ||
+                o.home_team_id === p.awayTeamId ||
+                o.away_team_id === p.homeTeamId ||
+                o.away_team_id === p.awayTeamId;
+              if (samePitch || sameTeam) {
+                conflict = true;
+                break;
+              }
+            }
+          }
+          if (conflict) cursor += stepMs;
+        }
+
+        wave.forEach((p, j) => {
+          rows.push({
+            category_id: grp.category_id,
+            group_id: grp.id,
+            round_name: `Giornata ${roundNumber}`,
+            round_number: roundNumber,
+            home_team_id: p.homeTeamId,
+            away_team_id: p.awayTeamId,
+            pitch_id: pitchIds[j],
+            kickoff_at: new Date(cursor as number).toISOString(),
+            status: 'scheduled' as MatchStatus,
+          });
+        });
+        cursor += slotMs;
+      }
+    }
+
+    // Insert the new calendar first, then remove the old one; if the delete fails,
+    // roll back the inserted rows so no duplicate calendar is left behind.
+    const { data: inserted, error: insErr } = await supabase.from('matches').insert(rows).select('id');
     if (insErr) {
       setError(insErr.message);
       return;
+    }
+    if (oldGroupMatches.length > 0) {
+      const { error: delErr } = await supabase
+        .from('matches')
+        .delete()
+        .in(
+          'id',
+          oldGroupMatches.map((m) => m.id),
+        );
+      if (delErr) {
+        const insertedIds = (inserted ?? []).map((r) => r.id as string);
+        if (insertedIds.length > 0) {
+          await supabase.from('matches').delete().in('id', insertedIds);
+        }
+        setError(delErr.message);
+        return;
+      }
     }
     setGenModal(false);
     await onChanged();
@@ -278,7 +386,7 @@ export function MatchesTab({
               setGenPitchId(pitches[0]?.id ?? '');
               setGenModal(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-petal-100 px-4 py-2.5 text-xs font-bold text-pitch-950 ring-1 ring-petal-300 hover:bg-petal-200 cursor-pointer"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             Genera calendario girone
@@ -333,12 +441,21 @@ export function MatchesTab({
                   aria-label={`Gol ${home}`}
                   className="h-9 w-14 rounded-lg border border-slate-300 text-center text-sm font-bold tabular-nums"
                   value={draft.home}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const home = e.target.value;
                     setDraftScores((prev) => ({
                       ...prev,
-                      [m.id]: { ...draft, home: e.target.value, status: draft.status === 'scheduled' ? 'finished' : draft.status },
-                    }))
-                  }
+                      // Only auto-complete when both scores are present; typing the first goal must not finish the match.
+                      [m.id]: {
+                        ...draft,
+                        home,
+                        status:
+                          draft.status === 'scheduled' && home !== '' && draft.away !== ''
+                            ? 'finished'
+                            : draft.status,
+                      },
+                    }));
+                  }}
                 />
                 <span className="font-bold text-slate-400">-</span>
                 <input
@@ -347,12 +464,20 @@ export function MatchesTab({
                   aria-label={`Gol ${away}`}
                   className="h-9 w-14 rounded-lg border border-slate-300 text-center text-sm font-bold tabular-nums"
                   value={draft.away}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const away = e.target.value;
                     setDraftScores((prev) => ({
                       ...prev,
-                      [m.id]: { ...draft, away: e.target.value, status: draft.status === 'scheduled' ? 'finished' : draft.status },
-                    }))
-                  }
+                      [m.id]: {
+                        ...draft,
+                        away,
+                        status:
+                          draft.status === 'scheduled' && draft.home !== '' && away !== ''
+                            ? 'finished'
+                            : draft.status,
+                      },
+                    }));
+                  }}
                 />
                 <select
                   aria-label="Stato gara"
@@ -373,7 +498,7 @@ export function MatchesTab({
                   <button
                     type="button"
                     onClick={() => void saveQuickScore(m)}
-                    className="inline-flex h-9 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
+                    className="inline-flex h-9 items-center gap-1 rounded-lg bg-pitch-900 px-3 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
                   >
                     <Check className="h-4 w-4" aria-hidden="true" />
                     Salva
@@ -528,7 +653,9 @@ export function MatchesTab({
         <form onSubmit={runGenerator} className="space-y-4">
           <p className="text-sm text-slate-600">
             Crea automaticamente tutte le partite di sola andata usando le squadre assegnate al
-            girone selezionato.
+            girone selezionato. Le gare sono distribuite per giornata su tutti i campi disponibili
+            (o solo sul campo scelto), evitando sovrapposizioni di campo o squadra. Se il girone ha
+            già un calendario, verrà sostituito.
           </p>
           <div>
             <label htmlFor="gen-grp" className="field-label">Girone *</label>
@@ -552,9 +679,9 @@ export function MatchesTab({
             </div>
           </div>
           <div>
-            <label htmlFor="gen-pitch" className="field-label">Campo predefinito</label>
+            <label htmlFor="gen-pitch" className="field-label">Campo</label>
             <select id="gen-pitch" className="field-select" value={genPitchId} onChange={(e) => setGenPitchId(e.target.value)}>
-              <option value="">Nessuno (assegna dopo)</option>
+              <option value="">Tutti i campi disponibili (distribuzione automatica)</option>
               {pitches.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>

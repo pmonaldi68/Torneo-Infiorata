@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Plus, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
+import { getErrorMessage } from '../../lib/errors';
 import { ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
@@ -14,7 +15,7 @@ export function TeamsGroupsTab({
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
 }) {
-  const { categories, teams, groups, groupTeams, categoryMap } = useTournamentData();
+  const { categories, teams, groups, groupTeams, matches, categoryMap } = useTournamentData();
   const [selectedCatId, setSelectedCatId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -74,8 +75,17 @@ export function TeamsGroupsTab({
   }
 
   async function deleteTeam(id: string, name: string) {
-    if (!window.confirm(`Eliminare la squadra "${name}"?`)) return;
+    if (!window.confirm(`Eliminare la squadra "${name}" e tutte le sue gare in calendario?`)) return;
     setError(null);
+    // Remove its matches first: otherwise they would remain in the calendar with a missing team.
+    const { error: matchErr } = await supabase
+      .from('matches')
+      .delete()
+      .or(`home_team_id.eq.${id},away_team_id.eq.${id}`);
+    if (matchErr) {
+      setError(matchErr.message);
+      return;
+    }
     const { error: delErr } = await supabase.from('teams').delete().eq('id', id);
     if (delErr) {
       setError(delErr.message);
@@ -104,8 +114,20 @@ export function TeamsGroupsTab({
   }
 
   async function deleteGroup(id: string, name: string) {
-    if (!window.confirm(`Eliminare "${name}"? Le squadre torneranno tra le non assegnate.`)) return;
+    if (
+      !window.confirm(
+        `Eliminare "${name}"? Le squadre torneranno tra le non assegnate e le gare del girone verranno rimosse dal calendario.`,
+      )
+    )
+      return;
     setError(null);
+    // Delete the group's matches explicitly: depending on FK rules they could otherwise become
+    // orphan "Fase Finale" matches after the group is removed.
+    const { error: matchErr } = await supabase.from('matches').delete().eq('group_id', id);
+    if (matchErr) {
+      setError(matchErr.message);
+      return;
+    }
     const { error: delErr } = await supabase.from('groups').delete().eq('id', id);
     if (delErr) {
       setError(delErr.message);
@@ -119,9 +141,17 @@ export function TeamsGroupsTab({
     if (!groupId) return;
     setError(null);
     // Remove from any previous group in this category
-    const prevGroupId = assignedMap.get(teamId);
-    if (prevGroupId) {
-      await supabase.from('group_teams').delete().eq('group_id', prevGroupId).eq('team_id', teamId);
+    const prevMembership = groupTeams.find((gt) => gt.team_id === teamId);
+    if (prevMembership) {
+      const { error: delPrevErr } = await supabase
+        .from('group_teams')
+        .delete()
+        .eq('group_id', prevMembership.group_id)
+        .eq('team_id', teamId);
+      if (delPrevErr) {
+        setError(delPrevErr.message);
+        return;
+      }
     }
     const { error: insErr } = await supabase.from('group_teams').insert({
       group_id: groupId,
@@ -129,8 +159,29 @@ export function TeamsGroupsTab({
       seed_order: 0,
     });
     if (insErr) {
-      setError(insErr.message);
+      // Best-effort rollback: restore the previous group assignment if the new insert failed.
+      if (prevMembership) {
+        await supabase.from('group_teams').insert({
+          group_id: prevMembership.group_id,
+          team_id: teamId,
+          seed_order: prevMembership.seed_order,
+        });
+      }
+      setError(getErrorMessage(insErr, 'Impossibile assegnare la squadra al girone.'));
       return;
+    }
+    // Matches of the previous group that involved this team are no longer valid.
+    if (prevMembership && prevMembership.group_id !== groupId) {
+      const { error: matchErr } = await supabase
+        .from('matches')
+        .delete()
+        .eq('group_id', prevMembership.group_id)
+        .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`);
+      if (matchErr) {
+        setError(
+          `Squadra assegnata, ma impossibile aggiornare le gare del girone precedente: ${matchErr.message}`,
+        );
+      }
     }
     await onChanged();
     notify('Squadra assegnata al girone.');
@@ -138,6 +189,31 @@ export function TeamsGroupsTab({
 
   async function removeTeamFromGroup(teamId: string, groupId: string) {
     setError(null);
+    const relatedMatches = matches.filter(
+      (m) => m.group_id === groupId && (m.home_team_id === teamId || m.away_team_id === teamId),
+    );
+    if (
+      relatedMatches.length > 0 &&
+      !window.confirm(
+        `La squadra ha ${relatedMatches.length} gare nel girone: verranno rimosse dal calendario. Continuare?`,
+      )
+    ) {
+      return;
+    }
+    // Remove related group matches first, so a failure leaves the team in the group and allows retry.
+    if (relatedMatches.length > 0) {
+      const { error: matchErr } = await supabase
+        .from('matches')
+        .delete()
+        .in(
+          'id',
+          relatedMatches.map((m) => m.id),
+        );
+      if (matchErr) {
+        setError(matchErr.message);
+        return;
+      }
+    }
     const { error: delErr } = await supabase
       .from('group_teams')
       .delete()
@@ -155,12 +231,17 @@ export function TeamsGroupsTab({
       setError('Crea almeno un girone e aggiungi squadre prima del sorteggio.');
       return;
     }
-    if (!window.confirm('Distribuire casualmente TUTTE le squadre di questa categoria nei gironi esistenti?')) {
+    if (
+      !window.confirm(
+        'Distribuire casualmente TUTTE le squadre di questa categoria nei gironi esistenti? Le gare dei gironi di questa categoria verranno rimosse dal calendario.',
+      )
+    ) {
       return;
     }
     setError(null);
+    const groupIds = catGroups.map((g) => g.id);
+    const previousMemberships = groupTeams.filter((gt) => groupIds.includes(gt.group_id));
     try {
-      const groupIds = catGroups.map((g) => g.id);
       const { error: clearErr } = await supabase
         .from('group_teams')
         .delete()
@@ -180,12 +261,34 @@ export function TeamsGroupsTab({
         seed_order: Math.floor(idx / groupIds.length) + 1,
       }));
       const { error: insErr } = await supabase.from('group_teams').insert(rows);
-      if (insErr) throw insErr;
+      if (insErr) {
+        // Best-effort rollback of the previous draw.
+        if (previousMemberships.length > 0) {
+          await supabase.from('group_teams').insert(
+            previousMemberships.map((gt) => ({
+              group_id: gt.group_id,
+              team_id: gt.team_id,
+              seed_order: gt.seed_order,
+            })),
+          );
+        }
+        throw insErr;
+      }
+
+      // The draw changes group compositions: existing group matches are no longer valid.
+      const { error: matchErr } = await supabase.from('matches').delete().in('group_id', groupIds);
+      if (matchErr) {
+        setError(
+          `Sorteggio salvato, ma impossibile rimuovere le vecchie gare dei gironi: ${matchErr.message}`,
+        );
+        await onChanged();
+        return;
+      }
 
       await onChanged();
       notify('Sorteggio casuale completato!');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore nel sorteggio.');
+      setError(getErrorMessage(err, 'Errore nel sorteggio.'));
     }
   }
 
@@ -229,7 +332,7 @@ export function TeamsGroupsTab({
           <button
             type="button"
             onClick={() => void randomDraw()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-200 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-petal-100 px-4 py-2.5 text-xs font-bold text-pitch-950 ring-1 ring-petal-300 hover:bg-petal-200 cursor-pointer"
           >
             <Shuffle className="h-4 w-4" aria-hidden="true" />
             Sorteggio casuale

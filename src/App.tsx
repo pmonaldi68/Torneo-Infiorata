@@ -1,14 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { TournamentDataProvider } from './context/TournamentDataContext';
 import { Layout } from './components/Layout';
+import { LoadingState } from './components/UI';
 import { HomePage } from './pages/HomePage';
 import { SchedulePage } from './pages/SchedulePage';
 import { StandingsPage } from './pages/StandingsPage';
 import { DisciplinePage } from './pages/DisciplinePage';
 import { BulletinsPage } from './pages/BulletinsPage';
 import { RegistrationPage } from './pages/RegistrationPage';
-import { AdminPage } from './pages/admin/AdminPage';
+
+// The admin panel (forms, tables, generator) is only loaded when needed, keeping the public bundle small.
+const AdminPage = lazy(() =>
+  import('./pages/admin/AdminPage').then((module) => ({ default: module.AdminPage })),
+);
 
 export function App() {
   return (
@@ -23,7 +29,14 @@ export function App() {
               <Route path="/disciplina" element={<DisciplinePage />} />
               <Route path="/comunicati" element={<BulletinsPage />} />
               <Route path="/iscrizione" element={<RegistrationPage />} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route
+                path="/admin"
+                element={
+                  <Suspense fallback={<LoadingState label="Caricamento area organizzatori..." />}>
+                    <AdminPage />
+                  </Suspense>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Layout>

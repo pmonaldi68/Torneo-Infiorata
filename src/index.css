@@ -4,32 +4,39 @@
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
 
-  --color-pitch-50: #f0fdf4;
-  --color-pitch-100: #dcfce7;
-  --color-pitch-200: #bbf7d0;
-  --color-pitch-600: #16a34a;
-  --color-pitch-700: #15803d;
-  --color-pitch-800: #166534;
-  --color-pitch-900: #14532d;
-  --color-pitch-950: #0a2e1a;
+  /* Cynthia 1920® palette: Royal Navy (#111E90) + Sky Azure (#4693ED) */
+  --color-pitch-50: #f2f7fe;
+  --color-pitch-100: #e3effd;
+  --color-pitch-200: #c3ddfb;
+  --color-pitch-300: #93c0f6;
+  --color-pitch-400: #66a8f1;
+  --color-pitch-600: #4693ed;
+  --color-pitch-700: #2653c4;
+  --color-pitch-800: #1a2db0;
+  --color-pitch-900: #111e90;
+  --color-pitch-950: #070d3e;
 
-  --color-petal-100: #fef3c7;
-  --color-petal-400: #fbbf24;
-  --color-petal-500: #f59e0b;
-  --color-petal-600: #d97706;
-  --color-petal-700: #b45309;
+  /* Cynthia 1920® Antique Gold (#CAB76A) */
+  --color-petal-100: #f6f1dc;
+  --color-petal-200: #ebe1b5;
+  --color-petal-300: #e1d292;
+  --color-petal-400: #d6c477;
+  --color-petal-500: #cab76a;
+  --color-petal-600: #b5a04e;
+  --color-petal-700: #87732b;
 }
 
 :root {
   color-scheme: light;
-  --surface-canvas: #f6f8f5;
+  --surface-canvas: #f4f7fc;
   --surface-card: #ffffff;
-  --surface-muted: #eef2ec;
-  --border-subtle: #dde4da;
-  --text-primary: #0f172a;
+  --surface-muted: #ebf0f8;
+  --border-subtle: #d8e1ef;
+  --text-primary: #0b1437;
   --text-secondary: #475569;
-  --accent: #14532d;
-  --accent-warm: #d97706;
+  --accent: #111e90;
+  --accent-sky: #4693ed;
+  --accent-gold: #cab76a;
 }
 
 html {
@@ -52,7 +59,7 @@ h1, h2, h3, .font-display {
 
 /* Focus visibility */
 :focus-visible {
-  outline: 3px solid #15803d;
+  outline: 3px solid #4693ed;
   outline-offset: 2px;
 }
 
@@ -61,7 +68,7 @@ h1, h2, h3, .font-display {
   display: block;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #1e293b;
+  color: #162247;
   margin-block-end: 0.35rem;
 }
 
@@ -71,7 +78,7 @@ h1, h2, h3, .font-display {
   width: 100%;
   font: inherit;
   font-size: max(1rem, 0.95rem);
-  color: #0f172a;
+  color: #0b1437;
   background-color: #ffffff;
   border: 1.5px solid #cbd5e1;
   border-radius: 0.65rem;
@@ -83,14 +90,14 @@ h1, h2, h3, .font-display {
 .field-input:hover,
 .field-select:hover,
 .field-textarea:hover {
-  border-color: #94a3b8;
+  border-color: #7ca8df;
 }
 
 .field-input:focus-visible,
 .field-select:focus-visible,
 .field-textarea:focus-visible {
-  border-color: #15803d;
-  outline: 3px solid rgb(21 128 61 / 0.22);
+  border-color: #111e90;
+  outline: 3px solid rgb(70 147 237 / 0.3);
   outline-offset: 0;
 }
 
@@ -143,7 +150,7 @@ h1, h2, h3, .font-display {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background-color: #f1f5ef;
+  background-color: #edf2fb;
 }
 
 .data-table th {
@@ -153,14 +160,14 @@ h1, h2, h3, .font-display {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #334155;
+  color: #1e2d5a;
   border-block-end: 1px solid var(--border-subtle);
   white-space: nowrap;
 }
 
 .data-table td {
   padding: 0.75rem 0.85rem;
-  border-block-end: 1px solid #eef2ec;
+  border-block-end: 1px solid #edf2f9;
   vertical-align: middle;
 }
 
@@ -169,7 +176,7 @@ h1, h2, h3, .font-display {
 }
 
 .data-table tbody tr:hover td {
-  background-color: #f9fbf8;
+  background-color: #f6f9fe;
 }
 
 .data-table th.num,
@@ -184,11 +191,11 @@ h1, h2, h3, .font-display {
   z-index: 1;
   background-color: #ffffff;
   font-weight: 600;
-  color: #0f172a;
+  color: #0b1437;
   text-transform: none;
   letter-spacing: normal;
   font-size: 0.92rem;
-  border-block-end: 1px solid #eef2ec;
+  border-block-end: 1px solid #edf2f9;
 }
 
 /* Native <dialog> modal styling (Modern Web Guidance) */
@@ -200,8 +207,8 @@ dialog.app-dialog {
   inline-size: 100%;
   max-block-size: 90dvh;
   background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 24px 60px rgb(15 23 42 / 0.25);
+  color: #0b1437;
+  box-shadow: 0 24px 60px rgb(7 13 62 / 0.28);
   margin: auto;
 }
 
@@ -210,7 +217,7 @@ dialog.app-dialog:modal {
 }
 
 dialog.app-dialog::backdrop {
-  background: rgb(10 46 26 / 0.55);
+  background: rgb(7 13 62 / 0.6);
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -239,19 +246,19 @@ dialog.app-dialog::backdrop {
 }
 
 .tab-btn:hover {
-  color: #0f172a;
-  background-color: rgb(20 83 45 / 0.06);
+  color: #0b1437;
+  background-color: rgb(17 30 144 / 0.06);
 }
 
 .tab-btn[aria-selected="true"] {
-  color: #14532d;
+  color: #111e90;
 }
 
 .tab-btn[aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  border-block-end: 3px solid #14532d;
+  border-block-end: 3px solid #cab76a;
 }
 
 /* Nav link active indicator */
@@ -271,19 +278,19 @@ dialog.app-dialog::backdrop {
 
 .nav-link:hover {
   color: #ffffff;
-  background-color: rgb(255 255 255 / 0.12);
+  background-color: rgb(70 147 237 / 0.22);
 }
 
 .nav-link[aria-current="page"] {
-  color: #fef3c7;
-  background-color: rgb(255 255 255 / 0.14);
+  color: #f6f1dc;
+  background-color: rgb(70 147 237 / 0.24);
 }
 
 .nav-link[aria-current="page"]::after {
   content: "";
   position: absolute;
   inset: auto 0.6rem 0.18rem;
-  border-block-end: 2px solid #fbbf24;
+  border-block-end: 2px solid #cab76a;
 }
 
 /* Print styles for official bulletins (Comunicati Ufficiali) */

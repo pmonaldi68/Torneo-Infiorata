@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
@@ -17,8 +17,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
+  const checkSeq = useRef(0);
 
   const checkAdminRole = useCallback(async (uid: string | null): Promise<boolean> => {
+    const seq = ++checkSeq.current;
     if (!uid) {
       setIsAdmin(false);
       return false;
@@ -29,7 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('user_id', uid)
       .maybeSingle();
     const ok = !error && Boolean(data);
-    setIsAdmin(ok);
+    // Ignore out-of-order responses (e.g. rapid sign in / sign out).
+    if (seq === checkSeq.current) setIsAdmin(ok);
     return ok;
   }, []);
 

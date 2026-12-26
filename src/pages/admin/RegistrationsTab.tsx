@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, Mail, Phone, Trash2, XCircle } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
+import { getErrorMessage, isUniqueViolation } from '../../lib/errors';
 import { Badge, EmptyState, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
@@ -65,7 +66,11 @@ export function RegistrationsTab({
           city: reg.city,
           colors: reg.colors,
         });
-        if (teamErr && !teamErr.message.toLowerCase().includes('duplicate')) {
+        if (
+          teamErr &&
+          !isUniqueViolation(teamErr) &&
+          !(teamErr.message ?? '').toLowerCase().includes('duplicate')
+        ) {
           throw teamErr;
         }
       }
@@ -73,7 +78,7 @@ export function RegistrationsTab({
       await onChanged();
       notify(`Iscrizione confermata e squadra "${reg.team_name}" aggiunta al torneo.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore durante la conferma.');
+      setError(getErrorMessage(err, 'Errore durante la conferma.'));
     } finally {
       setBusyId(null);
     }
@@ -91,7 +96,7 @@ export function RegistrationsTab({
       await onChanged();
       notify(`Stato aggiornato a "${REGISTRATION_STATUS_META[nextStatus].label}".`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore aggiornamento stato.');
+      setError(getErrorMessage(err, 'Errore aggiornamento stato.'));
     } finally {
       setBusyId(null);
     }
@@ -114,7 +119,7 @@ export function RegistrationsTab({
       await onChanged();
       notify('Dettagli richiesta aggiornati.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore salvataggio dettagli.');
+      setError(getErrorMessage(err, 'Errore salvataggio dettagli.'));
     } finally {
       setBusyId(null);
     }
@@ -132,7 +137,7 @@ export function RegistrationsTab({
       await onChanged();
       notify('Richiesta eliminata.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore eliminazione.');
+      setError(getErrorMessage(err, 'Errore eliminazione.'));
     } finally {
       setBusyId(null);
     }
@@ -262,7 +267,7 @@ export function RegistrationsTab({
                   </p>
                 )}
                 {reg.admin_notes && (
-                  <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <p className="mt-2 rounded-lg bg-petal-100/60 px-3 py-2 text-xs text-pitch-950 ring-1 ring-petal-200">
                     <strong>Note interne:</strong> {reg.admin_notes}
                   </p>
                 )}
@@ -289,7 +294,7 @@ export function RegistrationsTab({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void updateStatus(reg, 'waitlist')}
-                      className="rounded-xl bg-sky-100 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-200 cursor-pointer"
+                      className="rounded-xl bg-pitch-100 px-3 py-2 text-xs font-bold text-pitch-900 hover:bg-pitch-200 cursor-pointer"
                     >
                       Lista d&apos;attesa
                     </button>

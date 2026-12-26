@@ -172,7 +172,7 @@ export function SchedulePage() {
         <div className="space-y-6">
           {groupedByRound.map(([heading, list]) => (
             <section key={heading} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-              <h2 className="border-b border-slate-200 bg-[#f1f5ef] px-5 py-3 font-display text-sm font-bold tracking-wide text-pitch-950 uppercase">
+              <h2 className="border-b border-slate-200 bg-pitch-50 px-5 py-3 font-display text-sm font-bold tracking-wide text-pitch-950 uppercase">
                 {heading}
               </h2>
               <ul className="divide-y divide-slate-100">

@@ -23,21 +23,25 @@ export function StandingsPage() {
   const [selectedCatId, setSelectedCatId] = useState<string>(searchParams.get('cat') ?? '');
 
   useEffect(() => {
-    if (!selectedCatId && activeCategories.length > 0) {
+    if (activeCategories.length === 0) return;
+    // Fall back to the first active category when the URL points to a missing/disabled one.
+    if (!activeCategories.some((c) => c.id === selectedCatId)) {
       setSelectedCatId(activeCategories[0].id);
     }
   }, [activeCategories, selectedCatId]);
 
-  const selectedCategory = activeCategories.find((c) => c.id === selectedCatId) ?? null;
+  const selectedCategory =
+    activeCategories.find((c) => c.id === selectedCatId) ?? activeCategories[0] ?? null;
+  const effectiveCatId = selectedCategory?.id ?? '';
 
   const categoryGroups = useMemo(
-    () => groups.filter((g) => g.category_id === selectedCatId),
-    [groups, selectedCatId],
+    () => groups.filter((g) => g.category_id === effectiveCatId),
+    [groups, effectiveCatId],
   );
 
   const categoryTeams = useMemo(
-    () => teams.filter((t) => t.category_id === selectedCatId),
-    [teams, selectedCatId],
+    () => teams.filter((t) => t.category_id === effectiveCatId),
+    [teams, effectiveCatId],
   );
 
   if (loading && activeCategories.length === 0) return <LoadingState />;
@@ -47,7 +51,7 @@ export function StandingsPage() {
       <PageHeader
         eyebrow="Classifiche live"
         title="Gironi e classifiche"
-        description="Calcolo automatico dai risultati ufficiali. Criteri in caso di parità: punti, scontro diretto, differenza reti, gol fatti, fair play."
+        description="Calcolo automatico dai risultati ufficiali. Criteri in caso di parità: punti, classifica avulsa tra le squadre appaiate (scontro diretto), differenza reti, gol fatti, fair play."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
@@ -60,7 +64,7 @@ export function StandingsPage() {
           className="tab-scroller border-b border-slate-200"
         >
           {activeCategories.map((cat) => {
-            const selected = cat.id === selectedCatId;
+            const selected = cat.id === effectiveCatId;
             return (
               <button
                 key={cat.id}

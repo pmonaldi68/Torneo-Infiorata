@@ -39,7 +39,7 @@ export function ExportButtons({ getData, notify, compact = false }: ExportButton
         <button
           type="button"
           onClick={() => void handleCopySheets()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 ring-1 ring-emerald-200 transition hover:bg-emerald-100 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-pitch-50 px-3 py-2 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 transition hover:bg-pitch-100 cursor-pointer"
           title="Copia in formato tabella per incollare direttamente in Google Sheets"
         >
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
@@ -62,7 +62,7 @@ export function ExportButtons({ getData, notify, compact = false }: ExportButton
       <button
         type="button"
         onClick={() => void handleCopySheets()}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 ring-1 ring-emerald-200 transition hover:bg-emerald-100 cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-pitch-50 px-3.5 py-2 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 transition hover:bg-pitch-100 cursor-pointer"
       >
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
         Copia per Google Sheets

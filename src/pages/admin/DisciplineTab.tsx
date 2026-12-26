@@ -50,11 +50,18 @@ export function DisciplineTab({
   const catTeams = teams.filter((t) => t.category_id === form.category_id);
   const catMatches = matches.filter((m) => m.category_id === form.category_id);
 
+  // Category yellow-card suspension threshold (0/invalid = automatic bans disabled)
+  const yellowThreshold = useMemo(() => {
+    const cat = categoryMap.get(form.category_id);
+    const raw = cat?.yellow_cards_suspension ?? 2;
+    return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  }, [form.category_id, categoryMap]);
+
   // Detect if player would hit yellow-card suspension threshold
   const yellowWarningHint = useMemo(() => {
-    if (form.card_type !== 'yellow' || !form.team_id || !form.player_name.trim()) return null;
-    const cat = categoryMap.get(form.category_id);
-    if (!cat) return null;
+    if (yellowThreshold === 0 || form.card_type !== 'yellow' || !form.team_id || !form.player_name.trim()) {
+      return null;
+    }
     const norm = form.player_name.trim().toLowerCase();
     const prevYellows = disciplineEvents.filter(
       (e) =>
@@ -64,11 +71,14 @@ export function DisciplineTab({
         e.player_name.trim().toLowerCase() === norm,
     ).length;
     const nextTotal = prevYellows + 1;
-    if (nextTotal > 0 && nextTotal % cat.yellow_cards_suspension === 0) {
-      return `Attenzione: questa è la ${nextTotal}ª ammonizione! Scatta la squalifica automatica (soglia: ${cat.yellow_cards_suspension}).`;
+    if (nextTotal % yellowThreshold === 0) {
+      return `Attenzione: questa è la ${nextTotal}ª ammonizione! Scatta la squalifica automatica (soglia: ${yellowThreshold}): al salvataggio verrà registrata 1 giornata di squalifica su questo provvedimento.`;
+    }
+    if (nextTotal % yellowThreshold === yellowThreshold - 1 && yellowThreshold > 1) {
+      return `Questa è la ${nextTotal}ª ammonizione: con la prossima (${yellowThreshold}ª) scatterà la squalifica automatica.`;
     }
     return null;
-  }, [form, disciplineEvents, categoryMap]);
+  }, [form, disciplineEvents, categoryMap, yellowThreshold]);
 
   function openNew() {
     const defaultCat = catFilter !== 'all' ? catFilter : categories[0]?.id ?? '';
@@ -92,6 +102,24 @@ export function DisciplineTab({
   async function saveEvent(e: FormEvent) {
     e.preventDefault();
     setError(null);
+
+    let suspensionMatches = Math.max(0, Math.floor(Number(form.suspension_matches) || 0));
+    // Automatic ban when the yellow card hits the category threshold:
+    // store it on the event itself so it can be tracked/served like any other suspension.
+    if (form.card_type === 'yellow' && yellowThreshold > 0 && form.team_id && form.player_name.trim()) {
+      const norm = form.player_name.trim().toLowerCase();
+      const prevYellows = disciplineEvents.filter(
+        (ev) =>
+          ev.category_id === form.category_id &&
+          ev.team_id === form.team_id &&
+          ev.card_type === 'yellow' &&
+          ev.player_name.trim().toLowerCase() === norm,
+      ).length;
+      if ((prevYellows + 1) % yellowThreshold === 0 && suspensionMatches < 1) {
+        suspensionMatches = 1;
+      }
+    }
+
     const payload = {
       category_id: form.category_id,
       match_id: form.match_id || null,
@@ -102,7 +130,7 @@ export function DisciplineTab({
       card_type: form.card_type,
       minute: form.minute === '' ? null : Number(form.minute),
       reason: form.reason.trim() || null,
-      suspension_matches: Number(form.suspension_matches),
+      suspension_matches: suspensionMatches,
       suspension_served: 0,
       published: form.published,
       event_date: form.event_date,
@@ -206,11 +234,11 @@ export function DisciplineTab({
             )}
           </ul>
         </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-          <h3 className="text-sm font-bold text-amber-900">
+        <div className="rounded-2xl border border-petal-300 bg-petal-100/50 p-4">
+          <h3 className="text-sm font-bold text-pitch-950">
             Diffidati ({summaries.filter((s) => s.isDiffidato).length})
           </h3>
-          <ul className="mt-2 space-y-1 text-xs text-amber-950">
+          <ul className="mt-2 space-y-1 text-xs text-slate-700">
             {summaries.filter((s) => s.isDiffidato).length === 0 ? (
               <li>Nessun diffidato.</li>
             ) : (
@@ -272,7 +300,7 @@ export function DisciplineTab({
                           <button
                             type="button"
                             onClick={() => void markServed(ev)}
-                            className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800 hover:bg-emerald-200 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded bg-pitch-100 px-2 py-0.5 font-bold text-pitch-900 hover:bg-pitch-200 cursor-pointer"
                           >
                             <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                             +1
@@ -396,15 +424,11 @@ export function DisciplineTab({
           </div>
 
           {yellowWarningHint && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
-              {yellowWarningHint}{' '}
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, suspension_matches: 1 })}
-                className="ml-2 underline cursor-pointer"
-              >
-                Imposta 1 giornata di squalifica
-              </button>
+            <div
+              role="status"
+              className="rounded-xl border border-petal-300 bg-petal-100/60 p-3 text-xs font-semibold text-pitch-950"
+            >
+              {yellowWarningHint}
             </div>
           )}
 

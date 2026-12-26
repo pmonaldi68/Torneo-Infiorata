@@ -66,7 +66,10 @@ export function DisciplinePage() {
             <option value="all">Tutte le categorie</option>
             {categories.filter((c) => c.is_active).map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} (squalifica ogni {c.yellow_cards_suspension} gialli)
+                {c.name}{' '}
+                {c.yellow_cards_suspension > 0
+                  ? `(squalifica ogni ${c.yellow_cards_suspension} gialli)`
+                  : '(nessuna squalifica automatica)'}
               </option>
             ))}
           </select>
@@ -126,9 +129,9 @@ export function DisciplinePage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-xs">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-amber-900">
-            <span className="inline-block h-4 w-3 rounded-[2px] border border-amber-600 bg-amber-400" aria-hidden="true" />
+        <section className="rounded-2xl border border-petal-300 bg-white p-5 shadow-xs">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-pitch-950">
+            <span className="inline-block h-4 w-3 rounded-[2px] border border-petal-700 bg-petal-500" aria-hidden="true" />
             Diffidati ({diffidati.length})
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -137,7 +140,7 @@ export function DisciplinePage() {
           {diffidati.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">Nessun atleta/tecnico in diffida.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-amber-100">
+            <ul className="mt-3 divide-y divide-petal-200">
               {diffidati.map((d) => (
                 <li key={d.key} className="flex items-center justify-between gap-3 py-2.5">
                   <div>
@@ -150,7 +153,7 @@ export function DisciplinePage() {
                       {categoryMap.get(d.categoryId)?.short_code}
                     </div>
                   </div>
-                  <Badge className="border-amber-300 bg-amber-100 text-amber-900">
+                  <Badge className="border-petal-300 bg-petal-100 text-pitch-900">
                     {d.yellows} gialli
                   </Badge>
                 </li>

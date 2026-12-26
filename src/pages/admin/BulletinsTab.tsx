@@ -33,7 +33,13 @@ export function BulletinsTab({
 
   function nextNumber(): string {
     const year = new Date().getFullYear();
-    return `CU n. ${bulletins.length + 1}/${year}`;
+    // Use the highest existing number for the current year, so deletions never create duplicates.
+    const highest = bulletins.reduce((max, b) => {
+      const m = b.number.match(/CU\s*n\.?\s*(\d+)\s*\/\s*(\d{4})/i);
+      if (m && Number(m[2]) === year) return Math.max(max, Number(m[1]));
+      return max;
+    }, 0);
+    return `CU n. ${highest + 1}/${year}`;
   }
 
   function openNew() {
@@ -52,11 +58,13 @@ export function BulletinsTab({
 
   function openDisciplinaryDraft() {
     const catId = '';
-    const summaries = computeDisciplineSummaries(disciplineEvents, categories);
+    // Use only published events: a draft bulletin must not reveal unpublished discipline records.
+    const publicEvents = disciplineEvents.filter((e) => e.published);
+    const summaries = computeDisciplineSummaries(publicEvents, categories);
     const draft = buildDisciplinaryDraftText({
       categoryName: null,
       summaries,
-      events: disciplineEvents,
+      events: publicEvents,
       teamMap,
     });
     setEditing(null);
@@ -292,7 +300,7 @@ export function BulletinsTab({
               Pubblica subito online
             </label>
             <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800">
-              <input type="checkbox" checked={form.is_pinned} onChange={(e) => setForm({ ...form, is_pinned: e.target.checked })} className="h-4 w-4 accent-amber-600" />
+              <input type="checkbox" checked={form.is_pinned} onChange={(e) => setForm({ ...form, is_pinned: e.target.checked })} className="h-4 w-4 accent-petal-600" />
               Metti in evidenza nella Home
             </label>
           </div>

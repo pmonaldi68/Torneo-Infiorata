@@ -11,13 +11,13 @@ import {
   LogOut,
   Settings,
   ShieldAlert,
-  ShieldCheck,
   Table2,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
+import { BrandLogo } from '../../components/BrandLogo';
 import { ErrorBanner, LoadingState, PageHeader } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import {
@@ -133,11 +133,9 @@ export function AdminPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-md py-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-pitch-100 text-pitch-900">
-            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="mt-4 font-display text-2xl font-extrabold text-slate-900">
+        <div className="rounded-2xl border border-petal-300/70 bg-white p-6 shadow-sm sm:p-8">
+          <BrandLogo className="h-16 w-auto object-contain" />
+          <h1 className="mt-4 font-display text-2xl font-extrabold text-pitch-950">
             Area Organizzatori
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -219,7 +217,7 @@ export function AdminPage() {
     const sqlSnippet = `insert into public.admins (user_id, email, display_name) values ('${user.id}', '${user.email ?? ''}', 'Organizzatore');`;
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="rounded-2xl border border-petal-300 bg-white p-6 shadow-sm sm:p-8">
           <h1 className="font-display text-xl font-extrabold text-slate-900">
             Account non ancora abilitato come amministratore
           </h1>
@@ -292,7 +290,7 @@ export function AdminPage() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-4 z-50 rounded-xl bg-pitch-950 px-4 py-3 text-sm font-semibold text-white shadow-xl ring-1 ring-emerald-400/30"
+          className="fixed right-4 bottom-4 z-50 rounded-xl bg-pitch-950 px-4 py-3 text-sm font-semibold text-white shadow-xl ring-1 ring-petal-400/50"
         >
           {toast}
         </div>
@@ -318,7 +316,7 @@ export function AdminPage() {
             <Icon className="h-4 w-4" aria-hidden="true" />
             {label}
             {id === 'registrations' && pendingCount > 0 && (
-              <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[0.68rem] font-extrabold text-white">
+              <span className="ml-1 rounded-full bg-petal-500 px-1.5 py-0.5 text-[0.68rem] font-extrabold text-pitch-950">
                 {pendingCount}
               </span>
             )}
@@ -336,7 +334,7 @@ export function AdminPage() {
                 value: pendingCount,
                 sub: `${registrations.length} totali`,
                 action: () => setTab('registrations'),
-                tone: pendingCount > 0 ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-white',
+                tone: pendingCount > 0 ? 'border-petal-300 bg-petal-100/60' : 'border-slate-200 bg-white',
               },
               {
                 label: 'Squadre confermate',
@@ -397,14 +395,14 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => setTab('discipline')}
-                className="rounded-xl bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-200 cursor-pointer"
+                className="rounded-xl bg-petal-100 px-4 py-2 text-xs font-bold text-pitch-950 ring-1 ring-petal-300 hover:bg-petal-200 cursor-pointer"
               >
                 Registra ammonizione / espulsione
               </button>
               <button
                 type="button"
                 onClick={() => setTab('bulletins')}
-                className="rounded-xl bg-sky-100 px-4 py-2 text-xs font-bold text-sky-900 hover:bg-sky-200 cursor-pointer"
+                className="rounded-xl bg-pitch-100 px-4 py-2 text-xs font-bold text-pitch-900 hover:bg-pitch-200 cursor-pointer"
               >
                 Pubblica comunicato ufficiale
               </button>
@@ -415,7 +413,7 @@ export function AdminPage() {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
-                  <Table2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                  <Table2 className="h-5 w-5 text-pitch-700" aria-hidden="true" />
                   Esporta dati in CSV / Google Sheets
                 </h2>
                 <p className="mt-1 text-xs text-slate-600">

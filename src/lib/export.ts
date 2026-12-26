@@ -33,8 +33,9 @@ export interface ExportTableData {
 function escapeCsvCell(value: CellValue): string {
   if (value === null || value === undefined) return '';
   let str = String(value);
-  // Mitigate formula injection when opened in Excel/Google Sheets
-  if (/^[=+\-@\t\r]/.test(str)) {
+  // Mitigate formula injection when opened in Excel/Google Sheets.
+  // Numbers (e.g. negative goal difference "-3") must stay numeric, so only text is prefixed.
+  if (typeof value !== 'number' && /^[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
   if (/[",\r\n]/.test(str)) {
@@ -47,7 +48,7 @@ function escapeCsvCell(value: CellValue): string {
 function escapeTsvCell(value: CellValue): string {
   if (value === null || value === undefined) return '';
   let str = String(value).replace(/\t/g, ' ').replace(/\r?\n/g, ' | ');
-  if (/^[=+\-@]/.test(str)) {
+  if (typeof value !== 'number' && /^[=+\-@]/.test(str)) {
     str = `'${str}`;
   }
   return str;

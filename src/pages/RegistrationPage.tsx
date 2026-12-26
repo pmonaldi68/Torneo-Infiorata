@@ -4,6 +4,7 @@ import { CheckCircle2, ClipboardPen, Lock } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { supabase } from '../lib/supabase';
+import { getErrorMessage, isUniqueViolation } from '../lib/errors';
 import { formatEuro } from '../lib/format';
 import { generateReferenceCode } from '../lib/tournament';
 
@@ -47,28 +48,44 @@ export function RegistrationPage() {
 
     setSubmitting(true);
     try {
-      const referenceCode = generateReferenceCode();
-      const parsedPlayers = playersCount.trim() ? Number(playersCount) : null;
+      const rawPlayers = Number(playersCount);
+      const parsedPlayers =
+        playersCount.trim() !== '' && Number.isFinite(rawPlayers) ? rawPlayers : null;
 
-      // IMPORTANT: Use minimal return (no .select()) because anon cannot SELECT registrations (protects PII).
-      const { error: insErr } = await supabase.from('registrations').insert({
-        reference_code: referenceCode,
-        category_id: categoryId,
-        club_name: clubName.trim(),
-        team_name: teamName.trim(),
-        city: city.trim(),
-        colors: colors.trim() || null,
-        contact_name: contactName.trim(),
-        contact_email: contactEmail.trim(),
-        contact_phone: contactPhone.trim(),
-        players_count: parsedPlayers,
-        notes: notes.trim() || null,
-        status: 'pending',
-        payment_status: 'unpaid',
-        admin_notes: null,
-      });
-
-      if (insErr) throw insErr;
+      // Retry on rare reference-code collisions (unique constraint on reference_code).
+      const MAX_ATTEMPTS = 5;
+      let referenceCode = '';
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        referenceCode = generateReferenceCode();
+        // IMPORTANT: Use minimal return (no .select()) because anon cannot SELECT registrations (protects PII).
+        const { error: insErr } = await supabase.from('registrations').insert({
+          reference_code: referenceCode,
+          category_id: categoryId,
+          club_name: clubName.trim(),
+          team_name: teamName.trim(),
+          city: city.trim(),
+          colors: colors.trim() || null,
+          contact_name: contactName.trim(),
+          contact_email: contactEmail.trim(),
+          contact_phone: contactPhone.trim(),
+          players_count: parsedPlayers,
+          notes: notes.trim() || null,
+          status: 'pending',
+          payment_status: 'unpaid',
+          admin_notes: null,
+        });
+        if (!insErr) {
+          lastError = null;
+          break;
+        }
+        lastError = insErr;
+        const isRefCodeCollision =
+          isUniqueViolation(insErr) &&
+          (insErr.message ?? '').toLowerCase().includes('reference_code');
+        if (!isRefCodeCollision) break;
+      }
+      if (lastError) throw lastError;
 
       setReceipt({
         referenceCode,
@@ -85,11 +102,12 @@ export function RegistrationPage() {
       setPlayersCount('');
       setNotes('');
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Impossibile inviare la richiesta al momento. Riprova tra qualche minuto.';
-      setSubmitError(msg);
+      setSubmitError(
+        getErrorMessage(
+          err,
+          'Impossibile inviare la richiesta al momento. Riprova tra qualche minuto.',
+        ),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -108,12 +126,12 @@ export function RegistrationPage() {
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
       {settings && !settings.registrations_open ? (
-        <div className="flex flex-col items-center rounded-2xl border border-amber-200 bg-amber-50 px-6 py-12 text-center">
-          <Lock className="h-10 w-10 text-amber-700" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-xl font-bold text-amber-950">
+        <div className="flex flex-col items-center rounded-2xl border border-petal-300 bg-petal-100/60 px-6 py-12 text-center">
+          <Lock className="h-10 w-10 text-petal-700" aria-hidden="true" />
+          <h2 className="mt-3 font-display text-xl font-bold text-pitch-950">
             Iscrizioni attualmente chiuse
           </h2>
-          <p className="mt-2 max-w-md text-sm text-amber-900">
+          <p className="mt-2 max-w-md text-sm text-slate-700">
             Il termine per l&apos;invio di nuove richieste è al momento chiuso. Per informazioni
             urgente contatta la segreteria all&apos;indirizzo{' '}
             <span className="font-semibold">{settings.contact_email}</span>.

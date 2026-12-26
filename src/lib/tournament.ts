@@ -11,9 +11,10 @@ import type {
  * Computes standings for a single group using category point rules and
  * deterministic tiebreakers:
  * 1. Points
- * 2. Head-to-head points (among tied pairs when played)
- * 3. Goal difference
- * 4. Goals scored
+ * 2. Mini-league among all teams tied on points (points, goal difference, goals scored
+ *    in the matches played only between those teams) — avoids cyclic pairwise comparisons
+ * 3. Overall goal difference
+ * 4. Overall goals scored
  * 5. Fair Play penalty (lower is better: yellow = 1, double_yellow = 2, red = 3)
  * 6. Alphabetical team name
  */
@@ -108,31 +109,67 @@ export function computeStandings(
     r.goalDiff = r.goalsFor - r.goalsAgainst;
   }
 
-  const headToHeadPoints = (idA: string, idB: string): number => {
-    let diff = 0;
+  // Mini-league stats computed only on matches between the teams tied on points.
+  const miniLeague = (tiedIds: string[]) => {
+    const ids = new Set(tiedIds);
+    const stats = new Map<string, { points: number; goalDiff: number; goalsFor: number }>();
+    for (const id of tiedIds) stats.set(id, { points: 0, goalDiff: 0, goalsFor: 0 });
+
     for (const m of finishedMatches) {
-      if (m.home_team_id === idA && m.away_team_id === idB) {
-        if (m.home_score! > m.away_score!) diff += 1;
-        else if (m.home_score! < m.away_score!) diff -= 1;
-      } else if (m.home_team_id === idB && m.away_team_id === idA) {
-        if (m.away_score! > m.home_score!) diff += 1;
-        else if (m.away_score! < m.home_score!) diff -= 1;
+      if (!ids.has(m.home_team_id!) || !ids.has(m.away_team_id!)) continue;
+      const hs = m.home_score!;
+      const as = m.away_score!;
+      const home = stats.get(m.home_team_id!)!;
+      const away = stats.get(m.away_team_id!)!;
+      home.goalsFor += hs;
+      home.goalDiff += hs - as;
+      away.goalsFor += as;
+      away.goalDiff += as - hs;
+      if (hs > as) {
+        home.points += category.win_points;
+        away.points += category.loss_points;
+      } else if (hs < as) {
+        away.points += category.win_points;
+        home.points += category.loss_points;
+      } else {
+        home.points += category.draw_points;
+        away.points += category.draw_points;
       }
     }
-    return diff;
+    return stats;
   };
 
-  rows.sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    const h2h = headToHeadPoints(b.team.id, a.team.id);
-    if (h2h !== 0) return h2h;
+  const compareOverall = (a: StandingRow, b: StandingRow): number => {
     if (b.goalDiff !== a.goalDiff) return b.goalDiff - a.goalDiff;
     if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
     if (a.fairPlayPenalty !== b.fairPlayPenalty) return a.fairPlayPenalty - b.fairPlayPenalty;
     return a.team.name.localeCompare(b.team.name, 'it');
-  });
+  };
 
-  return rows;
+  rows.sort((a, b) => b.points - a.points);
+
+  const sorted: StandingRow[] = [];
+  let start = 0;
+  while (start < rows.length) {
+    let end = start + 1;
+    while (end < rows.length && rows[end].points === rows[start].points) end += 1;
+    const group = rows.slice(start, end);
+    if (group.length > 1) {
+      const mini = miniLeague(group.map((r) => r.team.id));
+      group.sort((a, b) => {
+        const ma = mini.get(a.team.id)!;
+        const mb = mini.get(b.team.id)!;
+        if (mb.points !== ma.points) return mb.points - ma.points;
+        if (mb.goalDiff !== ma.goalDiff) return mb.goalDiff - ma.goalDiff;
+        if (mb.goalsFor !== ma.goalsFor) return mb.goalsFor - ma.goalsFor;
+        return compareOverall(a, b);
+      });
+    }
+    sorted.push(...group);
+    start = end;
+  }
+
+  return sorted;
 }
 
 /**
@@ -182,14 +219,39 @@ export function computeDisciplineSummaries(
     entry.servedSuspension += ev.suspension_served;
   }
 
+  // Automatic bans triggered by accumulated yellow cards. Normally the admin form stores the
+  // ban directly on the threshold-crossing yellow event (suspension_matches >= 1); this fallback
+  // also covers imported/legacy events where that field was left at 0, avoiding double counting.
+  const recordedYellowBans = new Map<string, number>();
+  for (const ev of events) {
+    if (ev.card_type !== 'yellow' || ev.suspension_matches <= 0) continue;
+    const normalizedName = ev.player_name.trim().toLowerCase();
+    const key = `${ev.category_id}::${ev.team_id}::${normalizedName}`;
+    recordedYellowBans.set(key, (recordedYellowBans.get(key) ?? 0) + ev.suspension_matches);
+  }
+
   const summaries = Array.from(map.values());
   for (const s of summaries) {
     const cat = catMap.get(s.categoryId);
-    const threshold = cat?.yellow_cards_suspension ?? 2;
+    const rawThreshold = cat?.yellow_cards_suspension ?? 2;
+    // A threshold of 0 (or invalid) disables automatic yellow-card bans.
+    const threshold =
+      Number.isFinite(rawThreshold) && rawThreshold > 0 ? Math.floor(rawThreshold) : 0;
+
+    if (threshold > 0) {
+      const bansFromYellows = Math.floor(s.yellows / threshold);
+      const alreadyRecorded = recordedYellowBans.get(s.key) ?? 0;
+      s.totalSuspension += Math.max(0, bansFromYellows - alreadyRecorded);
+    }
+
     s.remainingSuspension = Math.max(0, s.totalSuspension - s.servedSuspension);
     s.isSuspended = s.remainingSuspension > 0;
-    const yellowsMod = s.yellows % threshold;
-    s.isDiffidato = !s.isSuspended && s.yellows > 0 && yellowsMod === threshold - 1;
+    // With a threshold of 1 every booking triggers a suspension, so there is no "diffida" state.
+    s.isDiffidato =
+      !s.isSuspended &&
+      threshold > 1 &&
+      s.yellows > 0 &&
+      s.yellows % threshold === threshold - 1;
   }
 
   summaries.sort((a, b) => {
@@ -211,12 +273,47 @@ export function generateRoundRobin(
   teamIds: string[],
 ): Array<{ roundNumber: number; homeTeamId: string; awayTeamId: string }> {
   if (teamIds.length < 2) return [];
+  const teamCount = teamIds.length;
+  const indexById = new Map(teamIds.map((id, idx) => [id, idx]));
+
   const list: Array<string | null> = [...teamIds];
   if (list.length % 2 === 1) list.push(null); // bye
-
   const n = list.length;
   const rounds = n - 1;
   const half = n / 2;
+
+  /**
+   * Balanced home/away orientation of the complete graph:
+   * - odd team count: regular tournament (every team gets exactly (m-1)/2 home games)
+   * - even team count: regular tournament among the first m-1 teams, then the last team
+   *   alternates home/away against them (every team differs by at most 1 home/away).
+   */
+  const orient = (a: string, b: string): { homeTeamId: string; awayTeamId: string } => {
+    const ia = indexById.get(a)!;
+    const ib = indexById.get(b)!;
+
+    let aHome: boolean;
+    if (teamCount % 2 === 1) {
+      const diff = (ib - ia + teamCount) % teamCount;
+      aHome = diff >= 1 && diff <= (teamCount - 1) / 2;
+    } else {
+      const extraIdx = teamCount - 1;
+      if (ia === extraIdx || ib === extraIdx) {
+        const otherIdx = ia === extraIdx ? ib : ia;
+        // extra team hosts even-indexed opponents (exactly teamCount/2 home games)
+        const extraHome = otherIdx % 2 === 0;
+        const aIsExtra = ia === extraIdx;
+        aHome = extraHome === aIsExtra;
+      } else {
+        const mod = teamCount - 1;
+        const diff = (ib - ia + mod) % mod;
+        aHome = diff >= 1 && diff <= (mod - 1) / 2;
+      }
+    }
+
+    return aHome ? { homeTeamId: a, awayTeamId: b } : { homeTeamId: b, awayTeamId: a };
+  };
+
   const result: Array<{ roundNumber: number; homeTeamId: string; awayTeamId: string }> = [];
 
   for (let round = 0; round < rounds; round++) {
@@ -224,12 +321,7 @@ export function generateRoundRobin(
       const a = list[i];
       const b = list[n - 1 - i];
       if (!a || !b) continue;
-      // Alternate home/away each round for fairness
-      if (round % 2 === 0) {
-        result.push({ roundNumber: round + 1, homeTeamId: a, awayTeamId: b });
-      } else {
-        result.push({ roundNumber: round + 1, homeTeamId: b, awayTeamId: a });
-      }
+      result.push({ roundNumber: round + 1, ...orient(a, b) });
     }
     // Rotate all except index 0
     const fixed = list[0];
@@ -242,10 +334,20 @@ export function generateRoundRobin(
   return result;
 }
 
-/** Generates a readable registration receipt code like INF-2026-4829 */
+/**
+ * Generates a readable registration receipt code like INF-2026-4829-7F3K.
+ * The 4-digit suffix keeps codes short, the random base36 block makes collisions negligible
+ * (a unique-violation retry is still handled by the registration form).
+ */
 export function generateReferenceCode(year = new Date().getFullYear()): string {
   const num = Math.floor(1000 + Math.random() * 9000);
-  return `INF-${year}-${num}`;
+  // 3 random base36 chars (~46k combinations), avoiding ambiguous characters.
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 3; i++) {
+    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return `INF-${year}-${num}-${suffix}`;
 }
 
 /** Builds a draft official disciplinary bulletin from active DB records */

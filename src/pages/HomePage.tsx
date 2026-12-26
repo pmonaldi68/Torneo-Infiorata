@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
+import { BrandLogo } from '../components/BrandLogo';
 import { Badge, ErrorBanner, LoadingState } from '../components/UI';
 import { BULLETIN_TYPE_META, formatDate, formatDateTime, MATCH_STATUS_META } from '../lib/format';
 import { computeDisciplineSummaries } from '../lib/tournament';
@@ -37,8 +38,14 @@ export function HomePage() {
   const activeCategories = categories.filter((c) => c.is_active);
   const finishedCount = matches.filter((m) => m.status === 'finished').length;
   const liveMatches = matches.filter((m) => m.status === 'live');
+  const now = Date.now();
   const upcomingMatches = matches
-    .filter((m) => m.status === 'scheduled')
+    .filter((m) => m.status === 'scheduled' && (!m.kickoff_at || new Date(m.kickoff_at).getTime() >= now))
+    .sort((a, b) => {
+      if (!a.kickoff_at) return 1;
+      if (!b.kickoff_at) return -1;
+      return a.kickoff_at.localeCompare(b.kickoff_at);
+    })
     .slice(0, 5);
   const recentResults = [...matches]
     .filter((m) => m.status === 'finished')
@@ -57,36 +64,39 @@ export function HomePage() {
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-pitch-950 via-pitch-900 to-pitch-700 px-6 py-10 text-white shadow-xl sm:px-10 sm:py-14">
+      <section className="relative overflow-hidden rounded-3xl border border-petal-500/40 bg-gradient-to-br from-pitch-950 via-pitch-900 to-pitch-700 px-6 py-10 text-white shadow-xl sm:px-10 sm:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-20 h-72 w-72 rounded-full bg-amber-400/15 blur-3xl"
+          className="pointer-events-none absolute -top-20 -right-20 h-72 w-72 rounded-full bg-pitch-600/35 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-emerald-400/15 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-petal-500/20 blur-3xl"
         />
 
         <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3.5 py-1 text-xs font-bold tracking-wider text-amber-300 uppercase ring-1 ring-amber-300/35">
-              {settings?.edition ?? 'Edizione 2026'}
-              {settings?.registrations_open ? ' · Iscrizioni aperte' : ' · Iscrizioni chiuse'}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <BrandLogo className="h-16 w-auto object-contain drop-shadow-[0_4px_12px_rgba(7,13,62,0.55)] sm:h-20" />
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-bold tracking-wider text-petal-200 uppercase ring-1 ring-petal-400/50">
+                {settings?.edition ?? 'Edizione 2026'}
+                {settings?.registrations_open ? ' · Iscrizioni aperte' : ' · Iscrizioni chiuse'}
+              </span>
+            </div>
             <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-5xl">
               {settings?.name ?? "Torneo dell'Infiorata"}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-emerald-50/90 sm:text-lg">
+            <p className="mt-3 text-base leading-relaxed text-pitch-100/90 sm:text-lg">
               {settings?.hero_note ??
                 'Calcio giovanile, fair play e comunità: segui gironi, calendario, risultati, classifiche live, provvedimenti disciplinari e comunicati ufficiali.'}
             </p>
-            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-amber-100/95">
+            <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-petal-100">
               <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <CalendarDays className="h-4 w-4 text-petal-300" aria-hidden="true" />
                 {settings?.dates_label ?? '6 - 8 Giugno 2026'}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                <MapPin className="h-4 w-4 text-petal-300" aria-hidden="true" />
                 {settings?.location ?? 'Spello (PG)'}
               </span>
             </div>
@@ -95,7 +105,7 @@ export function HomePage() {
               {settings?.registrations_open && (
                 <Link
                   to="/iscrizione"
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-pitch-950 shadow-md transition hover:bg-amber-300"
+                  className="inline-flex items-center gap-2 rounded-xl bg-petal-500 px-5 py-3 text-sm font-bold text-pitch-950 shadow-md transition hover:bg-petal-400"
                 >
                   <ClipboardPen className="h-4 w-4" aria-hidden="true" />
                   Iscrivi la tua squadra
@@ -103,14 +113,14 @@ export function HomePage() {
               )}
               <Link
                 to="/classifiche"
-                className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/25 transition hover:bg-white/25"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/25"
               >
                 <Trophy className="h-4 w-4" aria-hidden="true" />
                 Classifiche live
               </Link>
               <Link
                 to="/calendario"
-                className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-white/10 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-pitch-100 transition hover:bg-white/10 hover:text-white"
               >
                 Calendario gare
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -127,11 +137,11 @@ export function HomePage() {
             ].map(({ label, value, icon: Icon }) => (
               <div
                 key={label}
-                className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-xs"
+                className="rounded-2xl bg-white/10 p-4 ring-1 ring-petal-300/30 backdrop-blur-xs"
               >
-                <Icon className="h-5 w-5 text-amber-300" aria-hidden="true" />
+                <Icon className="h-5 w-5 text-petal-300" aria-hidden="true" />
                 <div className="mt-2 font-display text-2xl font-extrabold">{value}</div>
-                <div className="text-xs font-medium text-emerald-100/80">{label}</div>
+                <div className="text-xs font-medium text-pitch-100/85">{label}</div>
               </div>
             ))}
           </div>
@@ -354,9 +364,9 @@ export function HomePage() {
 
       {/* Rules summary */}
       {settings?.rules_summary && (
-        <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
-          <h2 className="font-display text-base font-bold text-amber-950">Sintesi regolamento</h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-amber-950/90">{settings.rules_summary}</p>
+        <section className="rounded-2xl border border-petal-300 bg-petal-100/60 p-5">
+          <h2 className="font-display text-base font-bold text-pitch-950">Sintesi regolamento</h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-800">{settings.rules_summary}</p>
         </section>
       )}
     </div>

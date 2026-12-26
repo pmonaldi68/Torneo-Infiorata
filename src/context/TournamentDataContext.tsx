@@ -1,5 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getErrorMessage } from '../lib/errors';
+import { useAuth } from './AuthContext';
 import type {
   Bulletin,
   Category,
@@ -25,7 +36,7 @@ interface TournamentDataContextValue {
   loading: boolean;
   error: string | null;
   lastUpdated: Date | null;
-  refresh: () => Promise<void>;
+  refresh: (options?: { silent?: boolean }) => Promise<void>;
   categoryMap: Map<string, Category>;
   teamMap: Map<string, Team>;
   groupMap: Map<string, Group>;
@@ -35,7 +46,11 @@ interface TournamentDataContextValue {
 
 const TournamentDataContext = createContext<TournamentDataContextValue | undefined>(undefined);
 
+/** Auto-refresh interval for public data (ms). */
+const AUTO_REFRESH_MS = 60_000;
+
 export function TournamentDataProvider({ children }: { children: ReactNode }) {
+  const { isAdmin } = useAuth();
   const [settings, setSettings] = useState<TournamentSettings | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -48,16 +63,41 @@ export function TournamentDataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const requestSeq = useRef(0);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
     if (!isSupabaseConfigured) {
       setError('Configurazione Supabase mancante (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
       setLoading(false);
       return;
     }
 
+    // Ignore responses from older requests (e.g. public fetch resolving after admin login).
+    const seq = ++requestSeq.current;
+    // Background auto-refreshes do not toggle `loading`, avoiding full-page loading flashes
+    // on empty pages and keeping the spinner meaningful for explicit refresh clicks.
+    if (!silent) setLoading(true);
     try {
       setError(null);
+
+      // Draft bulletins / unpublished discipline events are only requested for admins.
+      // This is a defence-in-depth on top of the database RLS policies.
+      let disciplineQuery = supabase
+        .from('discipline_events')
+        .select('*')
+        .order('event_date', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (!isAdmin) disciplineQuery = disciplineQuery.eq('published', true);
+
+      let bulletinsQuery = supabase
+        .from('bulletins')
+        .select('*')
+        .order('is_pinned', { ascending: false })
+        .order('published_at', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false });
+      if (!isAdmin) bulletinsQuery = bulletinsQuery.eq('is_published', true);
+
       const [
         settingsRes,
         categoriesRes,
@@ -76,8 +116,8 @@ export function TournamentDataProvider({ children }: { children: ReactNode }) {
         supabase.from('group_teams').select('*').order('seed_order', { ascending: true }),
         supabase.from('pitches').select('*').order('name'),
         supabase.from('matches').select('*').order('kickoff_at', { ascending: true, nullsFirst: false }).order('round_number'),
-        supabase.from('discipline_events').select('*').order('event_date', { ascending: false }).order('created_at', { ascending: false }),
-        supabase.from('bulletins').select('*').order('is_pinned', { ascending: false }).order('published_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }),
+        disciplineQuery,
+        bulletinsQuery,
       ]);
 
       const firstError = [
@@ -93,6 +133,7 @@ export function TournamentDataProvider({ children }: { children: ReactNode }) {
       ].find(Boolean);
 
       if (firstError) throw firstError;
+      if (seq !== requestSeq.current) return;
 
       setSettings(settingsRes.data as TournamentSettings | null);
       setCategories((categoriesRes.data ?? []) as Category[]);
@@ -105,15 +146,30 @@ export function TournamentDataProvider({ children }: { children: ReactNode }) {
       setBulletins((bulletinsRes.data ?? []) as Bulletin[]);
       setLastUpdated(new Date());
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Errore nel caricamento dei dati del torneo.';
-      setError(msg);
+      if (seq !== requestSeq.current) return;
+      setError(getErrorMessage(err, 'Errore nel caricamento dei dati del torneo.'));
     } finally {
-      setLoading(false);
+      // Always clear a possible loading state left by an older, now superseded manual refresh.
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     void refresh();
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh({ silent: true });
+    }, AUTO_REFRESH_MS);
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) void refresh({ silent: true });
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [refresh]);
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);

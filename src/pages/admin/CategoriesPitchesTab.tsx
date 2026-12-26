@@ -225,7 +225,14 @@ export function CategoriesPitchesTab({
                 <div>Formato: <strong>{c.format}</strong></div>
                 <div>Durata: <strong>{c.match_duration_min} min</strong></div>
                 <div>Max squadre: <strong>{c.max_teams}</strong></div>
-                <div>Diffida: <strong>{c.yellow_cards_suspension} gialli</strong></div>
+                <div>
+                  Diffida:{' '}
+                  <strong>
+                    {c.yellow_cards_suspension > 0
+                      ? `${c.yellow_cards_suspension} gialli`
+                      : 'disattivata'}
+                  </strong>
+                </div>
                 <div>Quota: <strong>{formatEuro(Number(c.registration_fee))}</strong></div>
               </dl>
             </div>
@@ -335,7 +342,20 @@ export function CategoriesPitchesTab({
             </div>
             <div>
               <label htmlFor="cat-yc" className="field-label">Squal. ogni N gialli</label>
-              <input id="cat-yc" type="number" min={1} className="field-input" value={catForm.yellow_cards_suspension} onChange={(e) => setCatForm({ ...catForm, yellow_cards_suspension: Number(e.target.value) })} />
+              <input
+                id="cat-yc"
+                type="number"
+                min={0}
+                className="field-input"
+                aria-describedby="cat-yc-hint"
+                value={catForm.yellow_cards_suspension}
+                onChange={(e) =>
+                  setCatForm({ ...catForm, yellow_cards_suspension: Number(e.target.value) })
+                }
+              />
+              <p id="cat-yc-hint" className="mt-1 text-xs text-slate-500">
+                0 = nessuna squalifica automatica
+              </p>
             </div>
           </div>
 
