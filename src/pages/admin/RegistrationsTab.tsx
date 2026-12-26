@@ -3,7 +3,9 @@ import { CheckCircle2, Clock, Mail, Phone, Trash2, XCircle } from 'lucide-react'
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, EmptyState, ErrorBanner } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { buildRegistrationsExport } from '../../lib/export';
 import {
   formatDate,
   PAYMENT_STATUS_META,
@@ -140,7 +142,7 @@ export function RegistrationsTab({
     <div className="space-y-5">
       {error && <ErrorBanner message={error} />}
 
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end">
         <div>
           <label htmlFor="adm-reg-status" className="field-label">
             Stato richiesta
@@ -179,6 +181,12 @@ export function RegistrationsTab({
             ))}
           </select>
         </div>
+
+        <ExportButtons
+          compact
+          getData={() => buildRegistrationsExport(filtered, categoryMap)}
+          notify={notify}
+        />
       </div>
 
       {filtered.length === 0 ? (

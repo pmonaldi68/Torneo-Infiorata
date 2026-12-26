@@ -3,7 +3,9 @@ import { Check, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, ErrorBanner } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { buildMatchesExport } from '../../lib/export';
 import { formatDateTime, MATCH_STATUS_META, toLocalDatetimeInput } from '../../lib/format';
 import { generateRoundRobin } from '../../lib/tournament';
 import type { Match, MatchStatus } from '../../types';
@@ -264,6 +266,11 @@ export function MatchesTab({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <ExportButtons
+            compact
+            getData={() => buildMatchesExport(filteredMatches, categoryMap, groupMap, teamMap, pitchMap)}
+            notify={notify}
+          />
           <button
             type="button"
             onClick={() => {

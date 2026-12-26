@@ -3,7 +3,9 @@ import { Pencil, Pin, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, ErrorBanner } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { buildBulletinsExport } from '../../lib/export';
 import { BULLETIN_TYPE_META, formatDate } from '../../lib/format';
 import { buildDisciplinaryDraftText, computeDisciplineSummaries } from '../../lib/tournament';
 import type { Bulletin, BulletinType } from '../../types';
@@ -152,6 +154,11 @@ export function BulletinsTab({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ExportButtons
+            compact
+            getData={() => buildBulletinsExport(bulletins, categoryMap)}
+            notify={notify}
+          />
           <button
             type="button"
             onClick={openDisciplinaryDraft}

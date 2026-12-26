@@ -12,12 +12,22 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Table2,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { ErrorBanner, LoadingState, PageHeader } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
+import {
+  buildBulletinsExport,
+  buildDisciplineExport,
+  buildMatchesExport,
+  buildRegistrationsExport,
+  buildStandingsExport,
+  buildTeamsExport,
+} from '../../lib/export';
 import { computeDisciplineSummaries } from '../../lib/tournament';
 import type { Registration } from '../../types';
 import { RegistrationsTab } from './RegistrationsTab';
@@ -51,7 +61,20 @@ const ADMIN_TABS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashbo
 
 export function AdminPage() {
   const { user, isAdmin, loading: authLoading, signIn, signOut, recheckAdmin } = useAuth();
-  const { categories, teams, matches, disciplineEvents, bulletins, refresh } = useTournamentData();
+  const {
+    categories,
+    teams,
+    groups,
+    groupTeams,
+    matches,
+    disciplineEvents,
+    bulletins,
+    categoryMap,
+    teamMap,
+    groupMap,
+    pitchMap,
+    refresh,
+  } = useTournamentData();
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -385,6 +408,76 @@ export function AdminPage() {
               >
                 Pubblica comunicato ufficiale
               </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
+                  <Table2 className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                  Esporta dati in CSV / Google Sheets
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Usa <strong>Scarica CSV</strong> per importare il file in Excel o Google Sheets
+                  (<em>File → Importa</em>), oppure <strong>Copia per Google Sheets</strong> e
+                  incolla direttamente (<kbd className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.7rem]">Ctrl+V</kbd>) in una cella vuota del foglio.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                {
+                  title: 'Iscrizioni',
+                  meta: `${registrations.length} richieste (incl. contatti)`,
+                  getData: () => buildRegistrationsExport(registrations, categoryMap),
+                },
+                {
+                  title: 'Squadre & Gironi',
+                  meta: `${teams.length} squadre confermate`,
+                  getData: () => buildTeamsExport(teams, categoryMap, groups, groupTeams),
+                },
+                {
+                  title: 'Calendario & Risultati',
+                  meta: `${matches.length} gare`,
+                  getData: () => buildMatchesExport(matches, categoryMap, groupMap, teamMap, pitchMap),
+                },
+                {
+                  title: 'Classifiche',
+                  meta: `${groups.length} gironi calcolati`,
+                  getData: () =>
+                    buildStandingsExport(
+                      categories,
+                      groups,
+                      groupTeams,
+                      teams,
+                      matches,
+                      disciplineEvents,
+                    ),
+                },
+                {
+                  title: 'Disciplina',
+                  meta: `${disciplineEvents.length} provvedimenti`,
+                  getData: () => buildDisciplineExport(disciplineEvents, categoryMap, teamMap),
+                },
+                {
+                  title: 'Comunicati ufficiali',
+                  meta: `${bulletins.length} comunicati`,
+                  getData: () => buildBulletinsExport(bulletins, categoryMap),
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                    <div className="text-xs text-slate-500">{item.meta}</div>
+                  </div>
+                  <ExportButtons compact getData={item.getData} notify={showToast} />
+                </div>
+              ))}
             </div>
           </div>
         </div>

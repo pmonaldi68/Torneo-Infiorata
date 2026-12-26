@@ -3,7 +3,9 @@ import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, ErrorBanner } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { buildDisciplineExport } from '../../lib/export';
 import { CARD_META, formatDate, ROLE_TYPE_LABELS } from '../../lib/format';
 import { computeDisciplineSummaries } from '../../lib/tournament';
 import type { CardType, DisciplineEvent, DisciplineRole } from '../../types';
@@ -169,14 +171,21 @@ export function DisciplineTab({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={openNew}
+        <div className="flex flex-wrap gap-2">
+          <ExportButtons
+            compact
+            getData={() => buildDisciplineExport(scopedEvents, categoryMap, teamMap)}
+            notify={notify}
+          />
+          <button
+            type="button"
+            onClick={openNew}
           className="inline-flex items-center gap-1.5 rounded-xl bg-pitch-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Nuovo provvedimento
-        </button>
+            Nuovo provvedimento
+          </button>
+        </div>
       </div>
 
       {/* Live alert summary */}

@@ -3,7 +3,9 @@ import { Plus, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { ErrorBanner } from '../../components/UI';
+import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { buildTeamsExport } from '../../lib/export';
 
 export function TeamsGroupsTab({
   onChanged,
@@ -12,7 +14,7 @@ export function TeamsGroupsTab({
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
 }) {
-  const { categories, teams, groups, groupTeams } = useTournamentData();
+  const { categories, teams, groups, groupTeams, categoryMap } = useTournamentData();
   const [selectedCatId, setSelectedCatId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -211,6 +213,11 @@ export function TeamsGroupsTab({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <ExportButtons
+            compact
+            getData={() => buildTeamsExport(catTeams, categoryMap, catGroups, groupTeams)}
+            notify={notify}
+          />
           <button
             type="button"
             onClick={() => setTeamModal(true)}
