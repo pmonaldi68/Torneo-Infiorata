@@ -369,7 +369,7 @@ export function buildDisciplinaryDraftText(params: {
   const warningsOnly = events.filter((e) => e.card_type === 'warning').slice(0, 10);
 
   const lines: string[] = [
-    `Visti i referti arbitrali pervenuti al Comitato Organizzatore in data ${todayStr}${categoryName ? ` (Categoria: ${categoryName})` : ''}, si adottano i seguenti provvedimenti disciplinari:`,
+    `Visti i referti arbitrali pervenuti alla Direzione del Torneo in data ${todayStr}${categoryName ? ` (Categoria: ${categoryName})` : ''}, si adottano i seguenti provvedimenti disciplinari:`,
     '',
   ];
 

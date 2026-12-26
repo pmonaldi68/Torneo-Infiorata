@@ -5,7 +5,12 @@ import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { BrandLogo } from '../components/BrandLogo';
 import { ModalDialog } from '../components/ModalDialog';
-import { BULLETIN_TYPE_META, formatDate } from '../lib/format';
+import {
+  BULLETIN_TYPE_META,
+  DEFAULT_ORGANIZER,
+  formatDate,
+  formatOrganizerLine,
+} from '../lib/format';
 import type { Bulletin, BulletinType } from '../types';
 
 export function BulletinsPage() {
@@ -45,7 +50,7 @@ export function BulletinsPage() {
       <PageHeader
         eyebrow="Albo ufficiale"
         title="Comunicati ufficiali"
-        description="Note organizzative, comunicati del giudice sportivo, variazioni calendario e resoconti pubblicati dal Comitato Organizzatore."
+        description="Note organizzative, comunicati del giudice sportivo, variazioni calendario e resoconti pubblicati dagli organizzatori."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
@@ -176,7 +181,7 @@ export function BulletinsPage() {
                     {settings?.name ?? "Torneo dell'Infiorata"} · {settings?.edition ?? 'Edizione 2026'}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {settings?.organizer ?? 'Comitato Organizzatore'} — {settings?.location ?? 'Spello (PG)'}
+                    {formatOrganizerLine(settings?.organizer, settings?.location)}
                   </p>
                 </div>
               </div>
@@ -217,7 +222,8 @@ export function BulletinsPage() {
             </div>
 
             <div className="border-t border-slate-200 pt-3 text-right text-xs text-slate-500">
-              Il Comitato Organizzatore — {settings?.name ?? "Torneo dell'Infiorata"}
+              {settings?.organizer?.trim() || DEFAULT_ORGANIZER} -{' '}
+              {settings?.name ?? "Torneo dell'Infiorata"}
             </div>
           </div>
         )}

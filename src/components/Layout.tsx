@@ -15,6 +15,7 @@ import {
 import { useTournamentData } from '../context/TournamentDataContext';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './BrandLogo';
+import { formatOrganizerLine } from '../lib/format';
 
 const PUBLIC_NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -168,7 +169,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 {tournamentName} · {edition}
               </p>
               <p className="text-xs text-slate-500">
-                {settings?.organizer ?? 'Comitato Organizzatore'} — {settings?.location ?? 'Spello (PG)'}
+                {formatOrganizerLine(settings?.organizer, settings?.location)}
                 {settings?.contact_email ? ` · ${settings.contact_email}` : ''}
                 {settings?.contact_phone ? ` · ${settings.contact_phone}` : ''}
               </p>

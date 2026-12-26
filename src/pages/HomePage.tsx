@@ -13,7 +13,13 @@ import {
 import { useTournamentData } from '../context/TournamentDataContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { Badge, ErrorBanner, LoadingState } from '../components/UI';
-import { BULLETIN_TYPE_META, formatDate, formatDateTime, MATCH_STATUS_META } from '../lib/format';
+import {
+  BULLETIN_TYPE_META,
+  DEFAULT_LOCATION,
+  formatDate,
+  formatDateTime,
+  MATCH_STATUS_META,
+} from '../lib/format';
 import { computeDisciplineSummaries } from '../lib/tournament';
 
 export function HomePage() {
@@ -97,7 +103,7 @@ export function HomePage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-4 w-4 text-petal-300" aria-hidden="true" />
-                {settings?.location ?? 'Spello (PG)'}
+                {settings?.location ?? DEFAULT_LOCATION}
               </span>
             </div>
 

@@ -1,5 +1,21 @@
 import type { BulletinType, CardType, MatchStatus, PaymentStatus, RegistrationStatus } from '../types';
 
+export const DEFAULT_ORGANIZER = 'Academy Cynthia Genzano - Genzano di Roma (RM)';
+export const DEFAULT_LOCATION = 'Genzano di Roma (RM)';
+
+/**
+ * Formats "Organizer - Location" without repeating the location when the organizer name
+ * already includes it (e.g. "Academy Cynthia Genzano - Genzano di Roma (RM)").
+ */
+export function formatOrganizerLine(
+  organizer?: string | null,
+  location?: string | null,
+): string {
+  const org = organizer?.trim() || DEFAULT_ORGANIZER;
+  const loc = location?.trim() || DEFAULT_LOCATION;
+  return loc && !org.toLowerCase().includes(loc.toLowerCase()) ? `${org} - ${loc}` : org;
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) return 'Da definire';
   const date = new Date(iso);

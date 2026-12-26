@@ -5,7 +5,7 @@ import { useTournamentData } from '../context/TournamentDataContext';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage, isUniqueViolation } from '../lib/errors';
-import { formatEuro } from '../lib/format';
+import { DEFAULT_LOCATION, formatEuro } from '../lib/format';
 import { generateReferenceCode } from '../lib/tournament';
 
 export function RegistrationPage() {
@@ -120,7 +120,7 @@ export function RegistrationPage() {
       <PageHeader
         eyebrow="Partecipazione"
         title="Richiesta di iscrizione"
-        description="Invia la domanda di partecipazione per la tua società. Il Comitato Organizzatore confermerà l'iscrizione dopo la verifica dei posti disponibili."
+        description="Invia la domanda di partecipazione per la tua società. Gli organizzatori confermeranno l'iscrizione dopo la verifica dei posti disponibili."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
@@ -288,7 +288,7 @@ export function RegistrationPage() {
                   required
                   minLength={2}
                   autoComplete="address-level2"
-                  placeholder="Es. Spello (PG)"
+                  placeholder={`Es. ${DEFAULT_LOCATION}`}
                   className="field-input"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
@@ -335,7 +335,7 @@ export function RegistrationPage() {
               2. Referente della società
             </legend>
             <p className="text-xs text-slate-500">
-              I recapiti email e telefono saranno visibili esclusivamente al Comitato Organizzatore
+              I recapiti email e telefono saranno visibili esclusivamente agli organizzatori
               e non saranno pubblicati online.
             </p>
 

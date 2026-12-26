@@ -476,7 +476,7 @@ export function TeamsGroupsTab({
         <form onSubmit={addTeam} className="space-y-4">
           <div>
             <label htmlFor="t-name" className="field-label">Nome squadra *</label>
-            <input id="t-name" required className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })} placeholder="Es. Infiorata Spello Blu" />
+            <input id="t-name" required className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: e.target.value })} placeholder="Es. Cynthia Genzano Blu" />
           </div>
           <div>
             <label htmlFor="t-club" className="field-label">Società sportiva *</label>
