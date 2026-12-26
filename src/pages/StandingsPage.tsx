@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Trophy, Users } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { TeamLogo } from '../components/TeamLogo';
 import { computeStandings } from '../lib/tournament';
 
 export function StandingsPage() {
@@ -122,11 +123,18 @@ export function StandingsPage() {
                   </h2>
                   <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                     {categoryTeams.map((t) => (
-                      <div key={t.id} className="rounded-xl border border-slate-200 px-3.5 py-2.5">
-                        <div className="font-semibold text-slate-900">{t.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {t.club_name}
-                          {t.city ? ` · ${t.city}` : ''}
+                      <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5">
+                        <TeamLogo
+                          url={t.logo_url}
+                          alt={`Logo ${t.name}`}
+                          className="h-10 w-10 rounded-lg border border-slate-200 bg-white p-1"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900">{t.name}</div>
+                          <div className="text-xs text-slate-500">
+                            {t.club_name}
+                            {t.city ? ` · ${t.city}` : ''}
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -212,7 +220,14 @@ export function StandingsPage() {
                                   </span>
                                 </td>
                                 <th scope="row" className="sticky-col">
-                                  <div>{r.team.name}</div>
+                                  <div className="flex items-center gap-2">
+                                    <TeamLogo
+                                      url={r.team.logo_url}
+                                      alt={`Logo ${r.team.name}`}
+                                      className="h-7 w-7 rounded-md border border-slate-200 bg-white p-0.5"
+                                    />
+                                    <span>{r.team.name}</span>
+                                  </div>
                                   <div className="text-xs font-normal text-slate-500">
                                     {r.team.city ?? r.team.club_name}
                                   </div>

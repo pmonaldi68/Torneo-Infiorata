@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, MapPin, Search, User } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { TeamLogo } from '../components/TeamLogo';
 import { formatDateTime, MATCH_STATUS_META } from '../lib/format';
 import type { MatchStatus } from '../types';
 
@@ -177,8 +178,10 @@ export function SchedulePage() {
               </h2>
               <ul className="divide-y divide-slate-100">
                 {list.map((m) => {
-                  const homeName = (m.home_team_id ? teamMap.get(m.home_team_id)?.name : m.home_label) ?? 'TBD';
-                  const awayName = (m.away_team_id ? teamMap.get(m.away_team_id)?.name : m.away_label) ?? 'TBD';
+                  const homeTeam = m.home_team_id ? teamMap.get(m.home_team_id) : undefined;
+                  const awayTeam = m.away_team_id ? teamMap.get(m.away_team_id) : undefined;
+                  const homeName = (homeTeam?.name ?? m.home_label) ?? 'TBD';
+                  const awayName = (awayTeam?.name ?? m.away_label) ?? 'TBD';
                   const pitchName = m.pitch_id ? pitchMap.get(m.pitch_id)?.name : null;
                   const showScore = m.status === 'finished' || m.status === 'live';
 
@@ -204,7 +207,14 @@ export function SchedulePage() {
                       </div>
 
                       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-sm sm:text-base">
-                        <span className="text-right font-semibold text-slate-900">{homeName}</span>
+                        <span className="flex items-center justify-end gap-2 text-right font-semibold text-slate-900">
+                          <span className="min-w-0">{homeName}</span>
+                          <TeamLogo
+                            url={homeTeam?.logo_url}
+                            alt={`Logo ${homeName}`}
+                            className="h-7 w-7 rounded-md border border-slate-200 bg-white p-0.5 sm:h-8 sm:w-8"
+                          />
+                        </span>
                         <div className="flex flex-col items-center">
                           {showScore ? (
                             <span
@@ -227,7 +237,14 @@ export function SchedulePage() {
                             </span>
                           )}
                         </div>
-                        <span className="text-left font-semibold text-slate-900">{awayName}</span>
+                        <span className="flex items-center justify-start gap-2 text-left font-semibold text-slate-900">
+                          <TeamLogo
+                            url={awayTeam?.logo_url}
+                            alt={`Logo ${awayName}`}
+                            className="h-7 w-7 rounded-md border border-slate-200 bg-white p-0.5 sm:h-8 sm:w-8"
+                          />
+                          <span className="min-w-0">{awayName}</span>
+                        </span>
                       </div>
 
                       <div className="flex items-center justify-end gap-2">

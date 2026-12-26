@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Plus, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
+import { Pencil, Plus, Shuffle, Trash2, UserPlus, X } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { getErrorMessage } from '../../lib/errors';
 import { toUpper } from '../../lib/format';
+import { uploadTeamLogo } from '../../lib/teamLogo';
 import { ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { TeamLogo } from '../../components/TeamLogo';
+import { TeamLogoField } from '../../components/TeamLogoField';
 import { buildTeamsExport } from '../../lib/export';
+import type { Team } from '../../types';
+
+const EMPTY_TEAM_FORM = { name: '', club_name: '', city: '', colors: '', coach_name: '' };
 
 export function TeamsGroupsTab({
   onChanged,
@@ -20,9 +26,14 @@ export function TeamsGroupsTab({
   const [selectedCatId, setSelectedCatId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  // Add team modal
+  // Add / edit team modal
   const [teamModal, setTeamModal] = useState(false);
-  const [teamForm, setTeamForm] = useState({ name: '', club_name: '', city: '', colors: '', coach_name: '' });
+  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
+  const [teamForm, setTeamForm] = useState({ ...EMPTY_TEAM_FORM });
+  const [teamLogoFile, setTeamLogoFile] = useState<File | null>(null);
+  const [teamLogoRemoved, setTeamLogoRemoved] = useState(false);
+  const [teamModalError, setTeamModalError] = useState<string | null>(null);
+  const [savingTeam, setSavingTeam] = useState(false);
 
   // Add group name inline
   const [newGroupName, setNewGroupName] = useState('');
@@ -53,27 +64,96 @@ export function TeamsGroupsTab({
 
   const unassignedTeams = catTeams.filter((t) => !assignedMap.has(t.id));
 
-  async function addTeam(e: FormEvent) {
+  function openNewTeam() {
+    setEditingTeam(null);
+    setTeamForm({ ...EMPTY_TEAM_FORM });
+    setTeamLogoFile(null);
+    setTeamLogoRemoved(false);
+    setTeamModalError(null);
+    setTeamModal(true);
+  }
+
+  function openEditTeam(team: Team) {
+    setEditingTeam(team);
+    setTeamForm({
+      name: toUpper(team.name),
+      club_name: toUpper(team.club_name),
+      city: toUpper(team.city ?? ''),
+      colors: toUpper(team.colors ?? ''),
+      coach_name: toUpper(team.coach_name ?? ''),
+    });
+    setTeamLogoFile(null);
+    setTeamLogoRemoved(false);
+    setTeamModalError(null);
+    setTeamModal(true);
+  }
+
+  function closeTeamModal() {
+    if (savingTeam) return;
+    setTeamModal(false);
+    setEditingTeam(null);
+    setTeamLogoFile(null);
+    setTeamLogoRemoved(false);
+    setTeamModalError(null);
+  }
+
+  async function saveTeam(e: FormEvent) {
     e.preventDefault();
     if (!selectedCatId) return;
-    setError(null);
-    const name = toUpper(teamForm.name.trim());
-    const { error: insErr } = await supabase.from('teams').insert({
-      category_id: selectedCatId,
-      name,
-      club_name: toUpper(teamForm.club_name.trim()) || name,
-      city: toUpper(teamForm.city.trim()) || null,
-      colors: toUpper(teamForm.colors.trim()) || null,
-      coach_name: toUpper(teamForm.coach_name.trim()) || null,
-    });
-    if (insErr) {
-      setError(insErr.message);
-      return;
+    setTeamModalError(null);
+    setSavingTeam(true);
+    try {
+      const name = toUpper(teamForm.name.trim());
+      const fields = {
+        name,
+        club_name: toUpper(teamForm.club_name.trim()) || name,
+        city: toUpper(teamForm.city.trim()) || null,
+        colors: toUpper(teamForm.colors.trim()) || null,
+        coach_name: toUpper(teamForm.coach_name.trim()) || null,
+      };
+
+      let logoUrl: string | null = editingTeam?.logo_url ?? null;
+      let logoChanged = teamLogoRemoved;
+      if (teamLogoFile) {
+        logoUrl = await uploadTeamLogo(teamLogoFile, 'teams');
+        logoChanged = true;
+      } else if (teamLogoRemoved) {
+        logoUrl = null;
+      }
+
+      if (editingTeam) {
+        const updates = {
+          ...fields,
+          ...(logoChanged ? { logo_url: logoUrl } : {}),
+        };
+        const { error: updErr } = await supabase
+          .from('teams')
+          .update(updates)
+          .eq('id', editingTeam.id);
+        if (updErr) throw updErr;
+        await onChanged();
+        notify('Squadra aggiornata.');
+      } else {
+        const { error: insErr } = await supabase.from('teams').insert({
+          category_id: selectedCatId,
+          ...fields,
+          ...(logoUrl ? { logo_url: logoUrl } : {}),
+        });
+        if (insErr) throw insErr;
+        await onChanged();
+        notify('Squadra aggiunta.');
+      }
+
+      setTeamModal(false);
+      setEditingTeam(null);
+      setTeamForm({ ...EMPTY_TEAM_FORM });
+      setTeamLogoFile(null);
+      setTeamLogoRemoved(false);
+    } catch (err) {
+      setTeamModalError(getErrorMessage(err, 'Errore nel salvataggio della squadra.'));
+    } finally {
+      setSavingTeam(false);
     }
-    setTeamModal(false);
-    setTeamForm({ name: '', club_name: '', city: '', colors: '', coach_name: '' });
-    await onChanged();
-    notify('Squadra aggiunta.');
   }
 
   async function deleteTeam(id: string, name: string) {
@@ -325,7 +405,7 @@ export function TeamsGroupsTab({
           />
           <button
             type="button"
-            onClick={() => setTeamModal(true)}
+            onClick={openNewTeam}
             className="inline-flex items-center gap-1.5 rounded-xl bg-pitch-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-pitch-800 cursor-pointer"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -382,18 +462,35 @@ export function TeamsGroupsTab({
                 className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{t.name}</div>
-                    <div className="text-xs text-slate-500">{t.city ?? t.club_name}</div>
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <TeamLogo
+                      url={t.logo_url}
+                      alt={`Logo ${t.name}`}
+                      className="mt-0.5 h-10 w-10 rounded-lg border border-slate-200 bg-white p-1"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-slate-900">{t.name}</div>
+                      <div className="text-xs text-slate-500">{t.city ?? t.club_name}</div>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    aria-label={`Elimina ${t.name}`}
-                    onClick={() => void deleteTeam(t.id, t.name)}
-                    className="rounded p-1 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Modifica ${t.name}`}
+                      onClick={() => openEditTeam(t)}
+                      className="rounded p-1 text-pitch-800 hover:bg-pitch-100 cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Elimina ${t.name}`}
+                      onClick={() => void deleteTeam(t.id, t.name)}
+                      className="rounded p-1 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
                 {catGroups.length > 0 && (
                   <select
@@ -444,21 +541,38 @@ export function TeamsGroupsTab({
                 <ul className="mt-2 divide-y divide-slate-100">
                   {members.map((t) => (
                     <li key={t.id} className="flex items-center justify-between gap-2 py-2">
-                      <div>
-                        <div className="text-sm font-semibold text-slate-900">{t.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {t.club_name}
-                          {t.colors ? ` · ${t.colors}` : ''}
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <TeamLogo
+                          url={t.logo_url}
+                          alt={`Logo ${t.name}`}
+                          className="h-8 w-8 rounded-md border border-slate-200 bg-white p-0.5"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900">{t.name}</div>
+                          <div className="text-xs text-slate-500">
+                            {t.club_name}
+                            {t.colors ? ` · ${t.colors}` : ''}
+                          </div>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`Rimuovi ${t.name} da ${g.name}`}
-                        onClick={() => void removeTeamFromGroup(t.id, g.id)}
-                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Modifica ${t.name}`}
+                          onClick={() => openEditTeam(t)}
+                          className="rounded-lg p-1 text-pitch-800 hover:bg-pitch-100 cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Rimuovi ${t.name} da ${g.name}`}
+                          onClick={() => void removeTeamFromGroup(t.id, g.id)}
+                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -468,39 +582,57 @@ export function TeamsGroupsTab({
         })}
       </div>
 
-      {/* Add Team Modal */}
+      {/* Add / Edit Team Modal */}
       <ModalDialog
         open={teamModal}
-        onClose={() => setTeamModal(false)}
-        title="Aggiungi squadra manualmente"
-        maxWidthClass="max-w-lg"
+        onClose={closeTeamModal}
+        title={editingTeam ? 'Modifica squadra' : 'Aggiungi squadra manualmente'}
+        maxWidthClass="max-w-xl"
       >
-        <form onSubmit={addTeam} className="space-y-4">
+        <form onSubmit={saveTeam} className="space-y-4">
+          {teamModalError && <ErrorBanner message={teamModalError} />}
           <div>
             <label htmlFor="t-name" className="field-label">Nome squadra *</label>
-            <input id="t-name" required className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: toUpper(e.target.value) })} placeholder="Es. Cynthia Genzano Blu" />
+            <input id="t-name" required disabled={savingTeam} className="field-input" value={teamForm.name} onChange={(e) => setTeamForm({ ...teamForm, name: toUpper(e.target.value) })} placeholder="Es. Cynthia Genzano Blu" />
           </div>
           <div>
             <label htmlFor="t-club" className="field-label">Società sportiva *</label>
-            <input id="t-club" required className="field-input" value={teamForm.club_name} onChange={(e) => setTeamForm({ ...teamForm, club_name: toUpper(e.target.value) })} />
+            <input id="t-club" required disabled={savingTeam} className="field-input" value={teamForm.club_name} onChange={(e) => setTeamForm({ ...teamForm, club_name: toUpper(e.target.value) })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="t-city" className="field-label">Città</label>
-              <input id="t-city" className="field-input" value={teamForm.city} onChange={(e) => setTeamForm({ ...teamForm, city: toUpper(e.target.value) })} />
+              <input id="t-city" disabled={savingTeam} className="field-input" value={teamForm.city} onChange={(e) => setTeamForm({ ...teamForm, city: toUpper(e.target.value) })} />
             </div>
             <div>
               <label htmlFor="t-colors" className="field-label">Colori</label>
-              <input id="t-colors" className="field-input" value={teamForm.colors} onChange={(e) => setTeamForm({ ...teamForm, colors: toUpper(e.target.value) })} />
+              <input id="t-colors" disabled={savingTeam} className="field-input" value={teamForm.colors} onChange={(e) => setTeamForm({ ...teamForm, colors: toUpper(e.target.value) })} />
             </div>
           </div>
           <div>
             <label htmlFor="t-coach" className="field-label">Allenatore</label>
-            <input id="t-coach" className="field-input" value={teamForm.coach_name} onChange={(e) => setTeamForm({ ...teamForm, coach_name: toUpper(e.target.value) })} />
+            <input id="t-coach" disabled={savingTeam} className="field-input" value={teamForm.coach_name} onChange={(e) => setTeamForm({ ...teamForm, coach_name: toUpper(e.target.value) })} />
           </div>
+          <TeamLogoField
+            id="t-logo"
+            existingUrl={editingTeam?.logo_url ?? null}
+            file={teamLogoFile}
+            removedExisting={teamLogoRemoved}
+            onChangeFile={(file) => {
+              setTeamLogoFile(file);
+              if (file) setTeamLogoRemoved(false);
+            }}
+            onRemove={() => {
+              setTeamLogoFile(null);
+              setTeamLogoRemoved(true);
+            }}
+            disabled={savingTeam}
+          />
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setTeamModal(false)} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 cursor-pointer">Annulla</button>
-            <button type="submit" className="rounded-xl bg-pitch-900 px-5 py-2 text-sm font-bold text-white hover:bg-pitch-800 cursor-pointer">Aggiungi</button>
+            <button type="button" onClick={closeTeamModal} disabled={savingTeam} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60 cursor-pointer">Annulla</button>
+            <button type="submit" disabled={savingTeam} className="rounded-xl bg-pitch-900 px-5 py-2 text-sm font-bold text-white hover:bg-pitch-800 disabled:opacity-60 cursor-pointer">
+              {savingTeam ? 'Salvataggio...' : editingTeam ? 'Salva modifiche' : 'Aggiungi'}
+            </button>
           </div>
         </form>
       </ModalDialog>

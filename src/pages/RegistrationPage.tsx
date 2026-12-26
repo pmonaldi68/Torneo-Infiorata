@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, ClipboardPen, Lock } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { TeamLogoField } from '../components/TeamLogoField';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage, isUniqueViolation } from '../lib/errors';
 import { DEFAULT_LOCATION, REGISTRATION_FEE_NOTICE, toUpper } from '../lib/format';
+import { uploadTeamLogo } from '../lib/teamLogo';
 import { generateReferenceCode } from '../lib/tournament';
 
 export function RegistrationPage() {
@@ -17,6 +19,7 @@ export function RegistrationPage() {
   const [teamName, setTeamName] = useState('');
   const [city, setCity] = useState('');
   const [colors, setColors] = useState('');
+  const [logoFile, setLogoFile] = useState<File | null>(null);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -52,6 +55,20 @@ export function RegistrationPage() {
       const parsedPlayers =
         playersCount.trim() !== '' && Number.isFinite(rawPlayers) ? rawPlayers : null;
 
+      let logoUrl: string | null = null;
+      if (logoFile) {
+        try {
+          logoUrl = await uploadTeamLogo(logoFile, 'registrations');
+        } catch (uploadErr) {
+          throw new Error(
+            `Impossibile caricare il logo della squadra: ${getErrorMessage(
+              uploadErr,
+              'errore di caricamento.',
+            )}`,
+          );
+        }
+      }
+
       // Retry on rare reference-code collisions (unique constraint on reference_code).
       const MAX_ATTEMPTS = 5;
       let referenceCode = '';
@@ -66,6 +83,7 @@ export function RegistrationPage() {
           team_name: toUpper(teamName.trim()),
           city: toUpper(city.trim()),
           colors: toUpper(colors.trim()) || null,
+          ...(logoUrl ? { logo_url: logoUrl } : {}),
           contact_name: toUpper(contactName.trim()),
           contact_email: contactEmail.trim(),
           contact_phone: contactPhone.trim(),
@@ -96,6 +114,7 @@ export function RegistrationPage() {
       setTeamName('');
       setCity('');
       setColors('');
+      setLogoFile(null);
       setContactName('');
       setContactEmail('');
       setContactPhone('');
@@ -331,6 +350,15 @@ export function RegistrationPage() {
                 />
               </div>
             </div>
+
+            <TeamLogoField
+              id="reg-logo"
+              file={logoFile}
+              removedExisting={false}
+              onChangeFile={setLogoFile}
+              onRemove={() => setLogoFile(null)}
+              disabled={submitting}
+            />
           </fieldset>
 
           <fieldset className="space-y-4 border-t border-slate-100 pt-5">

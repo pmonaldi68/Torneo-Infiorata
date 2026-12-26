@@ -41,6 +41,7 @@ export interface Registration {
   team_name: string;
   city: string;
   colors: string | null;
+  logo_url: string | null;
   contact_name: string;
   contact_email: string;
   contact_phone: string;
@@ -61,6 +62,7 @@ export interface Team {
   club_name: string;
   city: string | null;
   colors: string | null;
+  logo_url: string | null;
   coach_name: string | null;
   created_at: string;
 }

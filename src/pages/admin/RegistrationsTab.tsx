@@ -6,6 +6,7 @@ import { getErrorMessage, isUniqueViolation } from '../../lib/errors';
 import { Badge, EmptyState, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
+import { TeamLogo } from '../../components/TeamLogo';
 import { buildRegistrationsExport } from '../../lib/export';
 import {
   formatDate,
@@ -66,6 +67,7 @@ export function RegistrationsTab({
           club_name: reg.club_name,
           city: reg.city,
           colors: reg.colors,
+          ...(reg.logo_url ? { logo_url: reg.logo_url } : {}),
         });
         if (
           teamErr &&
@@ -230,14 +232,23 @@ export function RegistrationsTab({
                         </Badge>
                       )}
                     </div>
-                    <h3 className="mt-2 font-display text-lg font-bold text-slate-900">
-                      {reg.team_name}
-                    </h3>
-                    <p className="text-sm text-slate-600">
-                      {reg.club_name} · {reg.city}
-                      {reg.colors ? ` · ${reg.colors}` : ''}
-                      {reg.players_count ? ` · ~${reg.players_count} atleti` : ''}
-                    </p>
+                    <div className="mt-2 flex items-center gap-3">
+                      <TeamLogo
+                        url={reg.logo_url}
+                        alt={`Logo ${reg.team_name}`}
+                        className="h-12 w-12 rounded-xl border border-slate-200 bg-white p-1"
+                      />
+                      <div>
+                        <h3 className="font-display text-lg font-bold text-slate-900">
+                          {reg.team_name}
+                        </h3>
+                        <p className="text-sm text-slate-600">
+                          {reg.club_name} · {reg.city}
+                          {reg.colors ? ` · ${reg.colors}` : ''}
+                          {reg.players_count ? ` · ~${reg.players_count} atleti` : ''}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                   <span className="text-xs text-slate-500">
                     Inviata il {formatDate(reg.created_at)}

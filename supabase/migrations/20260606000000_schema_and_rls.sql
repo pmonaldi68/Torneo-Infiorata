@@ -8,7 +8,8 @@
 --  * Inserimento pubblico in registrations solo con stato "pending", pagamento "unpaid",
 --    note admin nulle, iscrizioni aperte e categoria attiva.
 --  * Tutte le scritture di gestione sono riservate agli utenti presenti in public.admins.
---  * Le immagini/foto non sono gestite da questo schema.
+--  * I loghi squadra sono caricati nel bucket pubblico Supabase Storage "team-logos"
+--    (PNG/JPG/WEBP, max 2 MB); l'URL pubblico è salvato in registrations.logo_url e teams.logo_url.
 
 create extension if not exists pgcrypto;
 
@@ -106,6 +107,7 @@ create table if not exists public.registrations (
   team_name text not null check (char_length(team_name) between 2 and 150),
   city text not null check (char_length(city) between 2 and 120),
   colors text check (colors is null or char_length(colors) <= 120),
+  logo_url text,
   contact_name text not null check (char_length(contact_name) between 2 and 150),
   contact_email text not null check (
     char_length(contact_email) <= 254 and contact_email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'
@@ -128,9 +130,14 @@ create table if not exists public.teams (
   club_name text not null default '',
   city text,
   colors text,
+  logo_url text,
   coach_name text,
   created_at timestamptz not null default now()
 );
+
+-- Aggiunge la colonna logo_url anche a database già esistenti.
+alter table public.registrations add column if not exists logo_url text;
+alter table public.teams add column if not exists logo_url text;
 
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -412,6 +419,49 @@ create policy "bulletins_admin_all"
   to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- Supabase Storage: bucket pubblico "team-logos" per i loghi delle squadre
+-- ---------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'team-logos',
+  'team-logos',
+  true,
+  2097152,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+-- Lettura pubblica e caricamento consentito anche dal modulo iscrizione anonimo.
+drop policy if exists "team_logos_public_select" on storage.objects;
+create policy "team_logos_public_select"
+  on storage.objects for select
+  to anon, authenticated
+  using (bucket_id = 'team-logos');
+
+drop policy if exists "team_logos_public_insert" on storage.objects;
+create policy "team_logos_public_insert"
+  on storage.objects for insert
+  to anon, authenticated
+  with check (bucket_id = 'team-logos');
+
+-- Modifica e rimozione dei file riservate agli amministratori.
+drop policy if exists "team_logos_admin_update" on storage.objects;
+create policy "team_logos_admin_update"
+  on storage.objects for update
+  to authenticated
+  using (bucket_id = 'team-logos' and public.is_admin())
+  with check (bucket_id = 'team-logos' and public.is_admin());
+
+drop policy if exists "team_logos_admin_delete" on storage.objects;
+create policy "team_logos_admin_delete"
+  on storage.objects for delete
+  to authenticated
+  using (bucket_id = 'team-logos' and public.is_admin());
 
 -- ---------------------------------------------------------------------------
 -- Permessi SQL (RLS resta comunque applicata)
