@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
+import sfondoCampi from '../assets/sfondo-campi.jpg';
 import { BrandLogo } from '../components/BrandLogo';
 import { PitchLines } from '../components/PitchLines';
 import { Reveal } from '../components/Reveal';
@@ -93,6 +94,11 @@ export function HomePage() {
       <section className="relative isolate overflow-hidden rounded-[2rem] border border-petal-500/40 bg-gradient-to-br from-pitch-950 via-pitch-900 to-pitch-700 px-6 py-10 text-white shadow-xl shadow-pitch-950/15 sm:rounded-[2.5rem] sm:px-10 sm:py-14">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute inset-0 bg-[linear-gradient(115deg,rgb(255_255_255/0.08),transparent_42%)]" />
+          <div
+            className="absolute inset-0 bg-cover opacity-20"
+            style={{ backgroundImage: `url(${sfondoCampi})`, backgroundPosition: 'center 42%' }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-pitch-950/70 via-pitch-950/35 to-transparent" />
           <div className="absolute -top-24 -right-20 h-80 w-80 rounded-full bg-pitch-600/40 blur-3xl" />
           <div className="absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-petal-500/25 blur-3xl" />
           <div className="absolute -right-24 -bottom-28 h-[135%] w-auto text-white/15 sm:-right-10 lg:top-1/2 lg:right-0 lg:bottom-auto lg:h-[155%] lg:-translate-y-1/2">

@@ -173,7 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </main>
 
-      <footer className="relative mt-12 overflow-hidden border-t border-slate-200 bg-white">
+      <footer className="relative mt-12 overflow-hidden border-t border-slate-200 bg-white/85 backdrop-blur-md">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500"

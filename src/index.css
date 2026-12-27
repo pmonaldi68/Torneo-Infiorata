@@ -28,9 +28,9 @@
 
 :root {
   color-scheme: light;
-  --surface-canvas: #f4f7fc;
+  --surface-canvas: #eef3fb;
   --surface-card: #ffffff;
-  --surface-muted: #ebf0f8;
+  --surface-muted: #e8effa;
   --border-subtle: #d8e1ef;
   --text-primary: #0b1437;
   --text-secondary: #475569;
@@ -41,7 +41,7 @@
 
 html {
   font-family: var(--font-sans);
-  background-color: var(--surface-canvas);
+  background-color: #e8f0fa;
   color: var(--text-primary);
   scroll-behavior: smooth;
 }
@@ -49,11 +49,23 @@ html {
 body {
   margin: 0;
   min-block-size: 100dvh;
-  background-color: var(--surface-canvas);
+  background-color: #e8f0fa;
+  /* Whole-app background: aerial photo of the pitches behind a light blue-tinted
+     veil (palette canvas #f4f7fc + navy/sky/gold glows) so it stays subtle. */
   background-image:
-    radial-gradient(60rem 40rem at 110% -10%, rgb(70 147 237 / 0.09), transparent 60%),
-    radial-gradient(48rem 36rem at -10% 6%, rgb(202 183 106 / 0.11), transparent 55%);
+    linear-gradient(
+      180deg,
+      rgb(244 247 252 / 0.85) 0%,
+      rgb(235 242 252 / 0.87) 45%,
+      rgb(225 236 251 / 0.85) 100%
+    ),
+    radial-gradient(60rem 40rem at 110% -10%, rgb(70 147 237 / 0.1), transparent 60%),
+    radial-gradient(48rem 36rem at -10% 6%, rgb(202 183 106 / 0.1), transparent 55%),
+    url('./assets/sfondo-campi.jpg');
+  background-position: center top, center, center, center 42%;
+  background-size: auto, auto, auto, cover;
   background-repeat: no-repeat;
+  background-attachment: scroll, scroll, scroll, fixed;
   -webkit-font-smoothing: antialiased;
 }
 
