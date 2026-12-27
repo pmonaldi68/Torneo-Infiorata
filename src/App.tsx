@@ -10,6 +10,7 @@ import { StandingsPage } from './pages/StandingsPage';
 import { DisciplinePage } from './pages/DisciplinePage';
 import { BulletinsPage } from './pages/BulletinsPage';
 import { PitchesPage } from './pages/PitchesPage';
+import { RegulationsPage } from './pages/RegulationsPage';
 import { RegistrationPage } from './pages/RegistrationPage';
 
 // The admin panel (forms, tables, generator) is only loaded when needed, keeping the public bundle small.
@@ -27,6 +28,7 @@ export function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/calendario" element={<SchedulePage />} />
               <Route path="/campi" element={<PitchesPage />} />
+              <Route path="/regolamenti" element={<RegulationsPage />} />
               <Route path="/classifiche" element={<StandingsPage />} />
               <Route path="/disciplina" element={<DisciplinePage />} />
               <Route path="/comunicati" element={<BulletinsPage />} />

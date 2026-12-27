@@ -187,6 +187,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/campi" className="font-semibold text-pitch-800 hover:underline">
               Campi e Google Maps
             </Link>
+            <Link to="/regolamenti" className="font-semibold text-pitch-800 hover:underline">
+              Regolamenti
+            </Link>
             <Link to="/admin" className="font-semibold text-pitch-800 hover:underline">
               Accesso Organizzatori
             </Link>

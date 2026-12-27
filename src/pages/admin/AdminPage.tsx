@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
+  BookOpen,
   CalendarDays,
   ClipboardCheck,
   Copy,
@@ -36,12 +37,14 @@ import { TeamsGroupsTab } from './TeamsGroupsTab';
 import { MatchesTab } from './MatchesTab';
 import { DisciplineTab } from './DisciplineTab';
 import { BulletinsTab } from './BulletinsTab';
+import { RegulationsTab } from './RegulationsTab';
 import { SettingsTab } from './SettingsTab';
 
 type AdminTab =
   | 'overview'
   | 'registrations'
   | 'categories'
+  | 'regulations'
   | 'teams'
   | 'matches'
   | 'discipline'
@@ -52,6 +55,7 @@ const ADMIN_TABS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashbo
   { id: 'overview', label: 'Riepilogo', icon: LayoutDashboard },
   { id: 'registrations', label: 'Iscrizioni', icon: ClipboardCheck },
   { id: 'categories', label: 'Categorie & Campi', icon: Layers },
+  { id: 'regulations', label: 'Regolamenti', icon: BookOpen },
   { id: 'teams', label: 'Squadre & Gironi', icon: Users },
   { id: 'matches', label: 'Calendario & Gare', icon: CalendarDays },
   { id: 'discipline', label: 'Disciplina', icon: ShieldAlert },
@@ -140,8 +144,8 @@ export function AdminPage() {
             Area Organizzatori
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Accedi con il tuo account amministratore per gestire iscrizioni, categorie, gironi,
-            risultati, disciplina e comunicati ufficiali.
+            Accedi con il tuo account amministratore per gestire iscrizioni, categorie,
+            regolamenti, gironi, risultati, disciplina e comunicati ufficiali.
           </p>
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
@@ -479,6 +483,13 @@ export function AdminPage() {
               >
                 Pubblica comunicato ufficiale
               </button>
+              <button
+                type="button"
+                onClick={() => setTab('regulations')}
+                className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-200 cursor-pointer"
+              >
+                Gestisci regolamenti per categoria
+              </button>
             </div>
           </div>
 
@@ -562,6 +573,7 @@ export function AdminPage() {
         />
       )}
       {tab === 'categories' && <CategoriesPitchesTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'regulations' && <RegulationsTab onChanged={refreshAll} notify={showToast} />}
       {tab === 'teams' && (
         <TeamsGroupsTab
           initialCategoryId={teamFocusCategoryId}

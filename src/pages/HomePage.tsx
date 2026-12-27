@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ClipboardPen,
   ExternalLink,
+  FileDown,
   FileText,
   MapPin,
   Pin,
@@ -22,6 +23,7 @@ import {
   MATCH_STATUS_META,
 } from '../lib/format';
 import { getPitchMapsUrl } from '../lib/maps';
+import { getRegulationLinks } from '../lib/regulations';
 import { computeDisciplineSummaries } from '../lib/tournament';
 
 export function HomePage() {
@@ -45,6 +47,7 @@ export function HomePage() {
   if (loading && !settings) return <LoadingState />;
 
   const activeCategories = categories.filter((c) => c.is_active);
+  const regulatedCount = activeCategories.filter((c) => getRegulationLinks(c.regulation_url)).length;
   const finishedCount = matches.filter((m) => m.status === 'finished').length;
   const liveMatches = matches.filter((m) => m.status === 'live');
   const now = Date.now();
@@ -212,15 +215,23 @@ export function HomePage() {
 
       {/* Categories strip */}
       <section>
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-bold text-slate-900">Categorie del torneo</h2>
-          <Link to="/classifiche" className="text-sm font-semibold text-pitch-800 hover:underline">
-            Vedi gironi e classifiche →
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {regulatedCount > 0 && (
+              <Link to="/regolamenti" className="text-sm font-semibold text-pitch-800 hover:underline">
+                Regolamenti PDF →
+              </Link>
+            )}
+            <Link to="/classifiche" className="text-sm font-semibold text-pitch-800 hover:underline">
+              Vedi gironi e classifiche →
+            </Link>
+          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {activeCategories.map((cat) => {
             const catTeams = teams.filter((t) => t.category_id === cat.id).length;
+            const regulationLinks = getRegulationLinks(cat.regulation_url);
             return (
               <div
                 key={cat.id}
@@ -238,6 +249,28 @@ export function HomePage() {
                     Annate {cat.birth_years ?? 'aperte'} · {cat.match_duration_min} min · Diffida a{' '}
                     {cat.yellow_cards_suspension} gialli
                   </p>
+                  {regulationLinks && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <a
+                        href={regulationLinks.pdfUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-pitch-50 px-2.5 py-1.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100"
+                      >
+                        <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        Regolamento PDF
+                      </a>
+                      <a
+                        href={regulationLinks.openUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-pitch-800 hover:underline"
+                      >
+                        Apri documento
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </div>
+                  )}
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
                   <span className="font-semibold text-slate-700">

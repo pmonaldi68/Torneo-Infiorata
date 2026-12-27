@@ -86,11 +86,15 @@ create table if not exists public.categories (
   max_teams integer not null default 12 check (max_teams >= 2),
   sort_order integer not null default 1,
   is_active boolean not null default true,
+  regulation_url text,
   created_at timestamptz not null default now()
 );
 
 -- Registration fee is now a fixed per-player contribution shown in the registration form.
 alter table public.categories drop column if exists registration_fee;
+
+-- Link al documento Google Docs del regolamento di categoria (usato per apertura e download PDF).
+alter table public.categories add column if not exists regulation_url text;
 
 create table if not exists public.pitches (
   id uuid primary key default gen_random_uuid(),

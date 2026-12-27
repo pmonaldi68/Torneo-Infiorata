@@ -27,6 +27,7 @@ export interface Category {
   max_teams: number;
   sort_order: number;
   is_active: boolean;
+  regulation_url: string | null;
   created_at: string;
 }
 
