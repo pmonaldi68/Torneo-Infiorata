@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Trophy, Users } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { PitchLines } from '../components/PitchLines';
+import { Reveal } from '../components/Reveal';
 import { TeamLogo } from '../components/TeamLogo';
 import { computeStandings } from '../lib/tournament';
 
@@ -94,20 +96,20 @@ export function StandingsPage() {
         />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
+          <Reveal className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
             <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
-              Vittoria: {selectedCategory.win_points} pt
+              Vittoria: <strong className="text-pitch-900">{selectedCategory.win_points} pt</strong>
             </span>
             <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
-              Pareggio: {selectedCategory.draw_points} pt
+              Pareggio: <strong className="text-pitch-900">{selectedCategory.draw_points} pt</strong>
             </span>
             <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
-              Sconfitta: {selectedCategory.loss_points} pt
+              Sconfitta: <strong className="text-pitch-900">{selectedCategory.loss_points} pt</strong>
             </span>
             <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-slate-200">
-              Durata gara: {selectedCategory.match_duration_min} min
+              Durata gara: <strong className="text-pitch-900">{selectedCategory.match_duration_min} min</strong>
             </span>
-          </div>
+          </Reveal>
 
           {categoryGroups.length === 0 ? (
             <div className="space-y-4">
@@ -117,34 +119,50 @@ export function StandingsPage() {
                 description={`Sono presenti ${categoryTeams.length} squadre confermate nella categoria ${selectedCategory.name}. I gironi e le classifiche appariranno qui appena pubblicati.`}
               />
               {categoryTeams.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <h2 className="font-display text-base font-bold text-slate-900">
-                    Squadre iscritte e confermate ({categoryTeams.length})
-                  </h2>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {categoryTeams.map((t) => (
-                      <div key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5">
-                        <TeamLogo
-                          url={t.logo_url}
-                          alt={`Logo ${t.name}`}
-                          className="h-10 w-10 rounded-lg border border-slate-200 bg-white p-1"
-                        />
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-900">{t.name}</div>
-                          <div className="text-xs text-slate-500">
-                            {t.club_name}
-                            {t.city ? ` · ${t.city}` : ''}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                <Reveal className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-8 -bottom-12 h-36 w-44 text-pitch-900/5"
+                  >
+                    <PitchLines className="h-full w-full" />
                   </div>
-                </div>
+                  <div className="relative">
+                    <h2 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-1 rounded-full bg-gradient-to-b from-petal-500 to-pitch-600"
+                      />
+                      Squadre iscritte e confermate ({categoryTeams.length})
+                    </h2>
+                    <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                      {categoryTeams.map((t, index) => (
+                        <Reveal
+                          key={t.id}
+                          delay={Math.min(index * 50, 300)}
+                          className="card-lift flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 hover:border-pitch-300"
+                        >
+                          <TeamLogo
+                            url={t.logo_url}
+                            alt={`Logo ${t.name}`}
+                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white p-1"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900">{t.name}</div>
+                            <div className="text-xs text-slate-500">
+                              {t.club_name}
+                              {t.city ? ` · ${t.city}` : ''}
+                            </div>
+                          </div>
+                        </Reveal>
+                      ))}
+                    </div>
+                  </div>
+                </Reveal>
               )}
             </div>
           ) : (
             <div className="space-y-6">
-              {categoryGroups.map((group) => {
+              {categoryGroups.map((group, groupIndex) => {
                 const assignedIds = new Set(
                   groupTeams.filter((gt) => gt.group_id === group.id).map((gt) => gt.team_id),
                 );
@@ -159,15 +177,24 @@ export function StandingsPage() {
                 const captionId = `standing-${group.id}`;
 
                 return (
-                  <section key={group.id} className="space-y-2">
-                    <div className="flex items-center justify-between">
+                  <Reveal
+                    key={group.id}
+                    as="section"
+                    delay={Math.min(groupIndex * 70, 280)}
+                    className="space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-3">
                       <h2
                         id={captionId}
-                        className="font-display text-lg font-bold text-slate-900"
+                        className="flex items-center gap-2 font-display text-lg font-bold text-slate-900"
                       >
+                        <span
+                          aria-hidden="true"
+                          className="h-5 w-1 rounded-full bg-gradient-to-b from-petal-500 to-pitch-600"
+                        />
                         {selectedCategory.name} — {group.name}
                       </h2>
-                      <span className="text-xs font-medium text-slate-500">
+                      <span className="shrink-0 text-xs font-medium text-slate-500">
                         {groupMatches.filter((m) => m.status === 'finished').length}/
                         {groupMatches.length} gare giocate
                       </span>
@@ -182,7 +209,7 @@ export function StandingsPage() {
                         tabIndex={0}
                         role="region"
                         aria-labelledby={captionId}
-                        className="table-wrapper shadow-xs"
+                        className="table-wrapper shadow-xs transition-shadow duration-300 hover:shadow-md"
                       >
                         <table className="data-table">
                           <caption className="visually-hidden">
@@ -259,7 +286,7 @@ export function StandingsPage() {
                         </table>
                       </div>
                     )}
-                  </section>
+                  </Reveal>
                 );
               })}
 

@@ -20,6 +20,8 @@ import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { BrandLogo } from '../../components/BrandLogo';
 import { ErrorBanner, LoadingState, PageHeader } from '../../components/UI';
+import { PitchLines } from '../../components/PitchLines';
+import { Reveal } from '../../components/Reveal';
 import { ExportButtons } from '../../components/ExportButtons';
 import {
   buildBulletinsExport,
@@ -138,7 +140,18 @@ export function AdminPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-md py-6">
-        <div className="rounded-2xl border border-petal-300/70 bg-white p-6 shadow-sm sm:p-8">
+        <Reveal className="relative overflow-hidden rounded-2xl border border-petal-300/70 bg-white p-6 shadow-sm sm:p-8">
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-10 -bottom-14 h-48 w-56 text-pitch-900/5"
+          >
+            <PitchLines className="h-full w-full" />
+          </div>
+          <div className="relative">
           <BrandLogo className="h-16 w-auto object-contain" />
           <h1 className="mt-4 font-display text-2xl font-extrabold text-pitch-950">
             Area Organizzatori
@@ -202,7 +215,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full rounded-xl bg-pitch-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
+              className="w-full rounded-xl bg-pitch-900 px-5 py-3 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
             >
               {loggingIn ? 'Accesso in corso...' : 'Accedi'}
             </button>
@@ -212,7 +225,8 @@ export function AdminPage() {
             Gli account amministratore vengono creati su Supabase Auth e autorizzati nella tabella{' '}
             <code className="font-mono font-semibold">public.admins</code>.
           </p>
-        </div>
+          </div>
+        </Reveal>
       </div>
     );
   }
@@ -368,21 +382,26 @@ export function AdminPage() {
                 action: () => setTab('discipline'),
                 tone: suspendedCount > 0 ? 'border-rose-200 bg-rose-50/60' : 'border-slate-200 bg-white',
               },
-            ].map((card) => (
-              <button
-                key={card.label}
-                type="button"
-                onClick={card.action}
-                className={`rounded-2xl border p-5 text-left shadow-xs transition hover:border-pitch-400 cursor-pointer ${card.tone}`}
-              >
-                <div className="text-xs font-bold tracking-wide text-slate-600 uppercase">
-                  {card.label}
-                </div>
-                <div className="mt-2 font-display text-3xl font-extrabold text-slate-900">
-                  {card.value}
-                </div>
-                <div className="mt-1 text-xs text-slate-500">{card.sub}</div>
-              </button>
+            ].map((card, index) => (
+              <Reveal key={card.label} delay={Math.min(index * 60, 240)}>
+                <button
+                  type="button"
+                  onClick={card.action}
+                  className={`card-lift group relative h-full w-full overflow-hidden rounded-2xl border p-5 text-left shadow-xs hover:border-pitch-400 cursor-pointer ${card.tone}`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500 opacity-60 transition-opacity group-hover:opacity-100"
+                  />
+                  <div className="text-xs font-bold tracking-wide text-slate-600 uppercase">
+                    {card.label}
+                  </div>
+                  <div className="mt-2 font-display text-3xl font-extrabold text-slate-900">
+                    {card.value}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">{card.sub}</div>
+                </button>
+              </Reveal>
             ))}
           </div>
 
@@ -424,7 +443,7 @@ export function AdminPage() {
                         setTab('teams');
                       }}
                       title={`Apri ${c.name} in Gestione squadre`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-left transition hover:border-pitch-400 hover:bg-pitch-50 cursor-pointer"
+                      className="card-lift flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-left hover:border-pitch-400 hover:bg-pitch-50 cursor-pointer"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-slate-900">

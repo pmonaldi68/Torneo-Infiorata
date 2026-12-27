@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { PitchLines } from '../components/PitchLines';
+import { Reveal } from '../components/Reveal';
 import { CARD_META, formatDate, ROLE_TYPE_LABELS } from '../lib/format';
 import { computeDisciplineSummaries } from '../lib/tournament';
 
@@ -52,7 +54,7 @@ export function DisciplinePage() {
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
-      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2">
+      <Reveal className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2">
         <div>
           <label htmlFor="disc-cat" className="field-label">
             Categoria
@@ -92,11 +94,14 @@ export function DisciplinePage() {
             <option value="warning">Richiami / Diffide</option>
           </select>
         </div>
-      </div>
+      </Reveal>
 
       {/* Suspended & Diffidati summary */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-rose-200 bg-white p-5 shadow-xs">
+        <Reveal
+          as="section"
+          className="card-lift relative overflow-hidden rounded-2xl border border-rose-200 bg-white p-5 shadow-xs"
+        >
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-rose-900">
             <span className="inline-block h-4 w-3 rounded-[2px] border border-red-800 bg-red-600" aria-hidden="true" />
             Squalificati in corso ({suspended.length})
@@ -127,9 +132,13 @@ export function DisciplinePage() {
               ))}
             </ul>
           )}
-        </section>
+        </Reveal>
 
-        <section className="rounded-2xl border border-petal-300 bg-white p-5 shadow-xs">
+        <Reveal
+          as="section"
+          delay={80}
+          className="card-lift relative overflow-hidden rounded-2xl border border-petal-300 bg-white p-5 shadow-xs"
+        >
           <h2 className="flex items-center gap-2 font-display text-lg font-bold text-pitch-950">
             <span className="inline-block h-4 w-3 rounded-[2px] border border-petal-700 bg-petal-500" aria-hidden="true" />
             Diffidati ({diffidati.length})
@@ -160,12 +169,25 @@ export function DisciplinePage() {
               ))}
             </ul>
           )}
-        </section>
+        </Reveal>
       </div>
 
       {/* Full history */}
-      <section className="space-y-2">
-        <h2 id="disc-history-heading" className="font-display text-lg font-bold text-slate-900">
+      <Reveal as="section" delay={120} className="relative space-y-2">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-6 -right-4 h-28 w-36 text-pitch-900/5"
+        >
+          <PitchLines className="h-full w-full" />
+        </div>
+        <h2
+          id="disc-history-heading"
+          className="relative flex items-center gap-2 font-display text-lg font-bold text-slate-900"
+        >
+          <span
+            aria-hidden="true"
+            className="h-5 w-1 rounded-full bg-gradient-to-b from-petal-500 to-pitch-600"
+          />
           Storico provvedimenti ({publishedEvents.length})
         </h2>
         {publishedEvents.length === 0 ? (
@@ -179,7 +201,7 @@ export function DisciplinePage() {
             tabIndex={0}
             role="region"
             aria-labelledby="disc-history-heading"
-            className="table-wrapper shadow-xs"
+            className="table-wrapper relative shadow-xs transition-shadow duration-300 hover:shadow-md"
           >
             <table className="data-table">
               <thead>
@@ -243,7 +265,7 @@ export function DisciplinePage() {
             </table>
           </div>
         )}
-      </section>
+      </Reveal>
     </div>
   );
 }

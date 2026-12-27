@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ExternalLink, MapPin, Search, User } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { Reveal } from '../components/Reveal';
 import { TeamLogo } from '../components/TeamLogo';
 import { formatDateTime, MATCH_STATUS_META } from '../lib/format';
 import { getPitchMapsUrl } from '../lib/maps';
@@ -90,7 +91,7 @@ export function SchedulePage() {
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
       <search>
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
+        <Reveal className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="sch-cat" className="field-label">
               Categoria
@@ -171,7 +172,7 @@ export function SchedulePage() {
               />
             </div>
           </div>
-        </div>
+        </Reveal>
       </search>
 
       {groupedByRound.length === 0 ? (
@@ -182,9 +183,18 @@ export function SchedulePage() {
         />
       ) : (
         <div className="space-y-6">
-          {groupedByRound.map(([heading, list]) => (
-            <section key={heading} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-              <h2 className="border-b border-slate-200 bg-pitch-50 px-5 py-3 font-display text-sm font-bold tracking-wide text-pitch-950 uppercase">
+          {groupedByRound.map(([heading, list], sectionIndex) => (
+            <Reveal
+              key={heading}
+              as="section"
+              delay={Math.min(sectionIndex * 60, 300)}
+              className="card-lift overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs hover:border-pitch-300"
+            >
+              <h2 className="flex items-center gap-2.5 border-b border-slate-200 bg-pitch-50 px-5 py-3 font-display text-sm font-bold tracking-wide text-pitch-950 uppercase">
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-1 shrink-0 rounded-full bg-gradient-to-b from-petal-500 to-pitch-600"
+                />
                 {heading}
               </h2>
               <ul className="divide-y divide-slate-100">
@@ -201,7 +211,7 @@ export function SchedulePage() {
                   return (
                     <li
                       key={m.id}
-                      className="grid gap-3 px-5 py-4 sm:grid-cols-[12rem_1fr_auto] sm:items-center"
+                      className="grid gap-3 px-5 py-4 transition-colors hover:bg-pitch-50/50 sm:grid-cols-[12rem_1fr_auto] sm:items-center"
                     >
                       <div className="text-xs text-slate-600">
                         <div className="font-semibold text-slate-900">{formatDateTime(m.kickoff_at)}</div>
@@ -289,7 +299,7 @@ export function SchedulePage() {
                   );
                 })}
               </ul>
-            </section>
+            </Reveal>
           ))}
         </div>
       )}

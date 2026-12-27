@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, ClipboardPen, Lock } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/UI';
+import { PitchLines } from '../components/PitchLines';
+import { Reveal } from '../components/Reveal';
 import { TeamLogoField } from '../components/TeamLogoField';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage, isUniqueViolation } from '../lib/errors';
@@ -159,13 +161,25 @@ export function RegistrationPage() {
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
 
+      <Reveal
+        key={
+          settings && !settings.registrations_open ? 'closed' : receipt ? 'receipt' : 'form'
+        }
+        className="space-y-6"
+      >
       {settings && !settings.registrations_open ? (
-        <div className="flex flex-col items-center rounded-2xl border border-petal-300 bg-petal-100/60 px-6 py-12 text-center">
-          <Lock className="h-10 w-10 text-petal-700" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-xl font-bold text-pitch-950">
+        <div className="relative flex flex-col items-center overflow-hidden rounded-2xl border border-petal-300 bg-petal-100/60 px-6 py-12 text-center">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-8 -bottom-12 h-40 w-48 text-pitch-900/5"
+          >
+            <PitchLines className="h-full w-full" />
+          </div>
+          <Lock className="relative h-10 w-10 text-petal-700" aria-hidden="true" />
+          <h2 className="relative mt-3 font-display text-xl font-bold text-pitch-950">
             Iscrizioni attualmente chiuse
           </h2>
-          <p className="mt-2 max-w-md text-sm text-slate-700">
+          <p className="relative mt-2 max-w-md text-sm text-slate-700">
             Il termine per l&apos;invio di nuove richieste è al momento chiuso. Per informazioni
             urgente contatta la segreteria all&apos;indirizzo{' '}
             <span className="font-semibold">{settings.contact_email}</span>.
@@ -175,65 +189,94 @@ export function RegistrationPage() {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm"
+          className="relative overflow-hidden rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm"
         >
-          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-2xl font-extrabold text-slate-900">
-            Richiesta inviata con successo!
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            La domanda per la società <strong>{receipt.clubName}</strong> è stata registrata con
-            stato <strong>In attesa di conferma</strong> per{' '}
-            {receipt.categoryNames.length === 1 ? 'la categoria' : 'le categorie'}:
-          </p>
-          <ul className="mt-3 flex flex-wrap justify-center gap-2">
-            {receipt.categoryNames.map((name) => (
-              <li
-                key={name}
-                className="rounded-full bg-pitch-50 px-3 py-1 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200"
-              >
-                {name}
-              </li>
-            ))}
-          </ul>
-          <div className="mx-auto mt-5 max-w-xs rounded-xl bg-pitch-50 px-5 py-4 ring-1 ring-pitch-200">
-            <div className="text-xs font-bold tracking-wider text-pitch-800 uppercase">
-              Codice pratica
-            </div>
-            <div className="mt-1 font-display text-2xl font-extrabold text-pitch-950 select-all">
-              {receipt.referenceCode}
-            </div>
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-pitch-600 to-petal-500"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-10 -bottom-14 h-44 w-52 text-pitch-900/5"
+          >
+            <PitchLines className="h-full w-full" />
           </div>
-          <p className="mt-4 text-xs text-slate-500">
-            Conserva questo codice per eventuali comunicazioni con la segreteria del torneo.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setReceipt(null)}
-              className="rounded-xl bg-pitch-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-pitch-800 cursor-pointer"
-            >
-              Invia un&apos;altra richiesta
-            </button>
-            <Link
-              to="/classifiche"
-              className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-200"
-            >
-              Torna al torneo
-            </Link>
+          <div className="relative">
+            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" aria-hidden="true" />
+            <h2 className="mt-3 font-display text-2xl font-extrabold text-slate-900">
+              Richiesta inviata con successo!
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              La domanda per la società <strong>{receipt.clubName}</strong> è stata registrata con
+              stato <strong>In attesa di conferma</strong> per{' '}
+              {receipt.categoryNames.length === 1 ? 'la categoria' : 'le categorie'}:
+            </p>
+            <ul className="mt-3 flex flex-wrap justify-center gap-2">
+              {receipt.categoryNames.map((name) => (
+                <li
+                  key={name}
+                  className="rounded-full bg-pitch-50 px-3 py-1 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200"
+                >
+                  {name}
+                </li>
+              ))}
+            </ul>
+            <div className="mx-auto mt-5 max-w-xs rounded-xl bg-pitch-50 px-5 py-4 ring-1 ring-pitch-200">
+              <div className="text-xs font-bold tracking-wider text-pitch-800 uppercase">
+                Codice pratica
+              </div>
+              <div className="mt-1 font-display text-2xl font-extrabold text-pitch-950 select-all">
+                {receipt.referenceCode}
+              </div>
+            </div>
+            <p className="mt-4 text-xs text-slate-500">
+              Conserva questo codice per eventuali comunicazioni con la segreteria del torneo.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setReceipt(null)}
+                className="rounded-xl bg-pitch-900 px-5 py-2.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-pitch-800 cursor-pointer"
+              >
+                Invia un&apos;altra richiesta
+              </button>
+              <Link
+                to="/classifiche"
+                className="rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-200"
+              >
+                Torna al torneo
+              </Link>
+            </div>
           </div>
         </div>
       ) : (
         <form
           onSubmit={handleSubmit}
           aria-label="Modulo richiesta di iscrizione squadra"
-          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+          className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
         >
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -bottom-16 h-56 w-64 text-pitch-900/5"
+          >
+            <PitchLines className="h-full w-full" />
+          </div>
+          <div className="relative space-y-6">
           {submitError && <ErrorBanner message={submitError} />}
 
-          <div className="rounded-xl border border-petal-300 bg-petal-100/60 p-4 text-pitch-950">
-            <p className="font-display text-sm font-bold">Quota di iscrizione</p>
-            <p className="mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
+          <div className="relative overflow-hidden rounded-xl border border-petal-300 bg-petal-100/60 p-4 text-pitch-950">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-4 -bottom-8 h-24 w-28 text-pitch-900/10"
+            >
+              <PitchLines className="h-full w-full" />
+            </div>
+            <p className="relative font-display text-sm font-bold">Quota di iscrizione</p>
+            <p className="relative mt-1 text-xs leading-relaxed text-slate-700 sm:text-sm">
               {REGISTRATION_FEE_NOTICE}
             </p>
           </div>
@@ -282,7 +325,7 @@ export function RegistrationPage() {
                       <label
                         key={c.id}
                         htmlFor={`reg-cat-${index}`}
-                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+                        className={`card-lift flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
                           checked
                             ? 'border-pitch-600 bg-pitch-50 ring-1 ring-pitch-300'
                             : 'border-slate-200 bg-white hover:border-pitch-300'
@@ -494,14 +537,16 @@ export function RegistrationPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-pitch-900 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-pitch-900 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-pitch-800 disabled:opacity-60 cursor-pointer"
             >
               <ClipboardPen className="h-4 w-4" aria-hidden="true" />
               {submitting ? 'Invio in corso...' : 'Invia richiesta di iscrizione'}
             </button>
           </div>
+          </div>
         </form>
       )}
+      </Reveal>
     </div>
   );
 }
