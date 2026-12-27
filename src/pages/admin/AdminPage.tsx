@@ -77,6 +77,7 @@ export function AdminPage() {
   } = useTournamentData();
 
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [teamFocusCategoryId, setTeamFocusCategoryId] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [regError, setRegError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -310,7 +311,10 @@ export function AdminPage() {
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTeamFocusCategoryId(null);
+              setTab(id);
+            }}
             className="tab-btn inline-flex items-center gap-1.5"
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
@@ -340,7 +344,10 @@ export function AdminPage() {
                 label: 'Squadre confermate',
                 value: teams.length,
                 sub: `${categories.filter((c) => c.is_active).length} categorie attive`,
-                action: () => setTab('teams'),
+                action: () => {
+                  setTeamFocusCategoryId(null);
+                  setTab('teams');
+                },
                 tone: 'border-slate-200 bg-white',
               },
               {
@@ -373,6 +380,72 @@ export function AdminPage() {
                 <div className="mt-1 text-xs text-slate-500">{card.sub}</div>
               </button>
             ))}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-slate-900">
+                  Squadre confermate per categoria
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Totale squadre in elenco: <strong>{teams.length}</strong>. I contatori si
+                  aggiornano dopo ogni conferma o eliminazione.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTeamFocusCategoryId(null);
+                  setTab('teams');
+                }}
+                className="rounded-xl bg-pitch-50 px-3.5 py-2 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100 cursor-pointer"
+              >
+                Gestisci squadre
+              </button>
+            </div>
+            {categories.length === 0 ? (
+              <p className="mt-4 text-xs text-slate-500">Nessuna categoria configurata.</p>
+            ) : (
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {categories.map((c) => {
+                  const confirmed = teams.filter((t) => t.category_id === c.id).length;
+                  const full = confirmed >= c.max_teams;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setTeamFocusCategoryId(c.id);
+                        setTab('teams');
+                      }}
+                      title={`Apri ${c.name} in Gestione squadre`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-3 text-left transition hover:border-pitch-400 hover:bg-pitch-50 cursor-pointer"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-slate-900">
+                          {c.name}
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {c.is_active ? c.format : `${c.format} · inattiva`}
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold tabular-nums ${
+                          full
+                            ? 'bg-petal-200 text-pitch-950'
+                            : confirmed > 0
+                              ? 'bg-pitch-100 text-pitch-900'
+                              : 'bg-white text-slate-500 ring-1 ring-slate-200'
+                        }`}
+                      >
+                        {confirmed}/{c.max_teams}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -489,7 +562,13 @@ export function AdminPage() {
         />
       )}
       {tab === 'categories' && <CategoriesPitchesTab onChanged={refreshAll} notify={showToast} />}
-      {tab === 'teams' && <TeamsGroupsTab onChanged={refreshAll} notify={showToast} />}
+      {tab === 'teams' && (
+        <TeamsGroupsTab
+          initialCategoryId={teamFocusCategoryId}
+          onChanged={refreshAll}
+          notify={showToast}
+        />
+      )}
       {tab === 'matches' && <MatchesTab onChanged={refreshAll} notify={showToast} />}
       {tab === 'discipline' && <DisciplineTab onChanged={refreshAll} notify={showToast} />}
       {tab === 'bulletins' && <BulletinsTab onChanged={refreshAll} notify={showToast} />}

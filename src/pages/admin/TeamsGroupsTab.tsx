@@ -18,12 +18,14 @@ const EMPTY_TEAM_FORM = { name: '', club_name: '', city: '', colors: '', coach_n
 export function TeamsGroupsTab({
   onChanged,
   notify,
+  initialCategoryId = null,
 }: {
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
+  initialCategoryId?: string | null;
 }) {
   const { categories, teams, groups, groupTeams, matches, categoryMap } = useTournamentData();
-  const [selectedCatId, setSelectedCatId] = useState('');
+  const [selectedCatId, setSelectedCatId] = useState(initialCategoryId ?? '');
   const [error, setError] = useState<string | null>(null);
 
   // Add / edit team modal
@@ -39,10 +41,17 @@ export function TeamsGroupsTab({
   const [newGroupName, setNewGroupName] = useState('');
 
   useEffect(() => {
-    if (!selectedCatId && categories.length > 0) {
-      setSelectedCatId(categories[0].id);
+    if (categories.length === 0) return;
+    if (selectedCatId && categories.some((c) => c.id === selectedCatId)) return;
+    if (initialCategoryId && categories.some((c) => c.id === initialCategoryId)) {
+      setSelectedCatId(initialCategoryId);
+      return;
     }
-  }, [categories, selectedCatId]);
+    // Se non è stata scelta una categoria, apri la prima che contiene già squadre
+    // così le squadre esistenti sono subito visibili.
+    const firstWithTeams = categories.find((c) => teams.some((t) => t.category_id === c.id));
+    setSelectedCatId(firstWithTeams?.id ?? categories[0].id);
+  }, [categories, teams, initialCategoryId, selectedCatId]);
 
   const catTeams = useMemo(
     () => teams.filter((t) => t.category_id === selectedCatId),

@@ -176,7 +176,15 @@ export function RegistrationsTab({
   }
 
   async function deleteRegistration(reg: Registration) {
-    if (!window.confirm(`Eliminare la richiesta di "${reg.club_name}" (${reg.reference_code})?`)) {
+    const createdCategories = teamCategoriesByRegId.get(reg.id) ?? new Set<string>();
+    const linkedTeams = getRegistrationCategoryIds(reg).filter((id) =>
+      createdCategories.has(id),
+    ).length;
+    const message =
+      linkedTeams > 0
+        ? `Eliminare la richiesta di "${reg.club_name}" (${reg.reference_code})? Le ${linkedTeams} ${linkedTeams === 1 ? 'squadra già creata resterà' : 'squadre già create resteranno'} nell'elenco squadre.`
+        : `Eliminare la richiesta di "${reg.club_name}" (${reg.reference_code})?`;
+    if (!window.confirm(message)) {
       return;
     }
     setBusyId(reg.id);

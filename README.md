@@ -15,6 +15,7 @@ Applicazione web pubblicata su **GitHub Pages** (`React + Vite + TypeScript + Ta
 
 ### Area Organizzatori (`#/admin`)
 Caricata in modo differito (*lazy*) e protetta tramite Supabase Auth + allowlist `public.admins`:
+- Riepilogo con contatori per categoria (`squadre/max`) cliccabili per aprire direttamente la categoria in Gestione squadre.
 - Gestione richieste di iscrizione (conferma con creazione automatica di una squadra per ogni categoria selezionata e trasferimento logo, recupero delle squadre mancanti, **testo email di conferma pronto da copiare** per l'invio manuale da client esterno, lista d'attesa, rifiuta, pagamento, note interne).
 - CRUD categorie giovanili e campi da gioco, con **link Google Maps** per ogni impianto (se assente, l'app genera una ricerca automatica per nome/indirizzo).
 - Gestione squadre (con inserimento, modifica e rimozione del logo), gironi e **sorteggio casuale** (con pulizia delle gare dei gironi non più valide).
