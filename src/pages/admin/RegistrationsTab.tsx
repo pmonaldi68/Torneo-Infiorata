@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Mail, Phone, Trash2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, Mail, Phone, Trash2, XCircle } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { getErrorMessage, isUniqueViolation } from '../../lib/errors';
@@ -7,6 +7,7 @@ import { Badge, EmptyState, ErrorBanner } from '../../components/UI';
 import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
 import { TeamLogo } from '../../components/TeamLogo';
+import { buildConfirmationEmail } from '../../lib/confirmationEmail';
 import { buildRegistrationsExport } from '../../lib/export';
 import {
   getRegistrationCategoryIds,
@@ -29,7 +30,7 @@ export function RegistrationsTab({
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
 }) {
-  const { categories, teams, categoryMap } = useTournamentData();
+  const { settings, categories, teams, categoryMap } = useTournamentData();
   const [statusFilter, setStatusFilter] = useState<'all' | RegistrationStatus>('all');
   const [catFilter, setCatFilter] = useState('all');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -37,6 +38,26 @@ export function RegistrationsTab({
   const [editing, setEditing] = useState<Registration | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
+  const [emailTarget, setEmailTarget] = useState<Registration | null>(null);
+  const [copiedField, setCopiedField] = useState<'subject' | 'body' | null>(null);
+
+  const confirmationEmail = useMemo(
+    () =>
+      emailTarget
+        ? buildConfirmationEmail(emailTarget, categoryMap, settings)
+        : null,
+    [emailTarget, categoryMap, settings],
+  );
+
+  async function copyConfirmationField(field: 'subject' | 'body', text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      notify(field === 'subject' ? 'Oggetto email copiato.' : 'Testo email copiato.');
+    } catch {
+      setError('Impossibile copiare negli appunti: seleziona il testo e copialo manualmente.');
+    }
+  }
 
   const filtered = useMemo(
     () =>
@@ -343,6 +364,19 @@ export function RegistrationsTab({
                       Squadre create: {teamsCreatedCount}/{catIds.length}
                     </span>
                   )}
+                  {reg.status === 'confirmed' && allTeamsExist && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmailTarget(reg);
+                        setCopiedField(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-pitch-50 px-3 py-2 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100 cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Prepara email di conferma
+                    </button>
+                  )}
                   {reg.status !== 'waitlist' && reg.status !== 'confirmed' && (
                     <button
                       type="button"
@@ -449,6 +483,96 @@ export function RegistrationsTab({
                 Salva
               </button>
             </div>
+          </div>
+        )}
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(emailTarget)}
+        onClose={() => {
+          setEmailTarget(null);
+          setCopiedField(null);
+        }}
+        title={
+          emailTarget ? `Email di conferma — ${emailTarget.club_name}` : 'Email di conferma'
+        }
+        maxWidthClass="max-w-2xl"
+      >
+        {emailTarget && confirmationEmail && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
+              <strong>Destinatario:</strong> {emailTarget.contact_name} —{' '}
+              <a
+                href={`mailto:${emailTarget.contact_email}`}
+                className="font-semibold text-pitch-800 hover:underline"
+              >
+                {emailTarget.contact_email}
+              </a>
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label htmlFor="confirm-subject" className="field-label mb-0">
+                  Oggetto
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyConfirmationField('subject', confirmationEmail.subject)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-pitch-50 px-2.5 py-1.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100 cursor-pointer"
+                >
+                  {copiedField === 'subject' ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {copiedField === 'subject' ? 'Copiato' : 'Copia oggetto'}
+                </button>
+              </div>
+              <input
+                id="confirm-subject"
+                readOnly
+                value={confirmationEmail.subject}
+                onFocus={(e) => e.currentTarget.select()}
+                className="field-input bg-slate-50"
+                style={{ textTransform: 'none' }}
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label htmlFor="confirm-body" className="field-label mb-0">
+                  Testo email
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void copyConfirmationField('body', confirmationEmail.body)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-pitch-50 px-2.5 py-1.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100 cursor-pointer"
+                >
+                  {copiedField === 'body' ? (
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {copiedField === 'body' ? 'Copiato' : 'Copia testo'}
+                </button>
+              </div>
+              <textarea
+                id="confirm-body"
+                readOnly
+                rows={16}
+                value={confirmationEmail.body}
+                onFocus={(e) => e.currentTarget.select()}
+                className="field-textarea bg-slate-50 text-sm leading-relaxed"
+                style={{ textTransform: 'none' }}
+              />
+            </div>
+
+            <p className="text-xs text-slate-500">
+              L&apos;app non invia l&apos;email automaticamente: incolla oggetto e testo nel tuo
+              client di posta e invia a {emailTarget.contact_email}.
+            </p>
           </div>
         )}
       </ModalDialog>
