@@ -14,9 +14,8 @@ export function RegistrationPage() {
   const { settings, categories, teams, loading, error, refresh } = useTournamentData();
   const activeCategories = categories.filter((c) => c.is_active);
 
-  const [categoryId, setCategoryId] = useState('');
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [clubName, setClubName] = useState('');
-  const [teamName, setTeamName] = useState('');
   const [city, setCity] = useState('');
   const [colors, setColors] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -31,26 +30,32 @@ export function RegistrationPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{
     referenceCode: string;
-    teamName: string;
-    categoryName: string;
+    clubName: string;
+    categoryNames: string[];
   } | null>(null);
 
-  const selectedCategory = activeCategories.find((c) => c.id === categoryId) ?? null;
+  const selectedCategories = activeCategories.filter((c) => selectedCategoryIds.includes(c.id));
+
+  function toggleCategory(id: string) {
+    setSelectedCategoryIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (honeypot.trim() !== '') return; // bot guard
 
     setSubmitError(null);
-    const chosenCat = activeCategories.find((c) => c.id === categoryId);
-    if (!chosenCat) {
-      setSubmitError('Seleziona una categoria valida.');
-      document.getElementById('reg-cat')?.focus();
+    if (selectedCategories.length === 0) {
+      setSubmitError('Seleziona almeno una categoria.');
+      document.getElementById('reg-cat-0')?.focus();
       return;
     }
 
     setSubmitting(true);
     try {
+      const categoryIds = selectedCategories.map((c) => c.id);
       const rawPlayers = Number(playersCount);
       const parsedPlayers =
         playersCount.trim() !== '' && Number.isFinite(rawPlayers) ? rawPlayers : null;
@@ -78,9 +83,9 @@ export function RegistrationPage() {
         // IMPORTANT: Use minimal return (no .select()) because anon cannot SELECT registrations (protects PII).
         const { error: insErr } = await supabase.from('registrations').insert({
           reference_code: referenceCode,
-          category_id: categoryId,
+          category_id: categoryIds[0],
+          category_ids: categoryIds,
           club_name: toUpper(clubName.trim()),
-          team_name: toUpper(teamName.trim()),
           city: toUpper(city.trim()),
           colors: toUpper(colors.trim()) || null,
           ...(logoUrl ? { logo_url: logoUrl } : {}),
@@ -107,11 +112,11 @@ export function RegistrationPage() {
 
       setReceipt({
         referenceCode,
-        teamName: toUpper(teamName.trim()),
-        categoryName: toUpper(chosenCat.name),
+        clubName: toUpper(clubName.trim()),
+        categoryNames: selectedCategories.map((c) => toUpper(c.name)),
       });
+      setSelectedCategoryIds([]);
       setClubName('');
-      setTeamName('');
       setCity('');
       setColors('');
       setLogoFile(null);
@@ -121,12 +126,22 @@ export function RegistrationPage() {
       setPlayersCount('');
       setNotes('');
     } catch (err) {
-      setSubmitError(
-        getErrorMessage(
-          err,
-          'Impossibile inviare la richiesta al momento. Riprova tra qualche minuto.',
-        ),
+      const message = getErrorMessage(
+        err,
+        'Impossibile inviare la richiesta al momento. Riprova tra qualche minuto.',
       );
+      const lower = message.toLowerCase();
+      if (
+        lower.includes('category_ids') ||
+        lower.includes('team_name') ||
+        (lower.includes('schema cache') && lower.includes('registrations'))
+      ) {
+        setSubmitError(
+          'Il modulo è stato aggiornato per le iscrizioni multi-categoria: esegui la migration SQL su Supabase e riprova.',
+        );
+      } else {
+        setSubmitError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -139,7 +154,7 @@ export function RegistrationPage() {
       <PageHeader
         eyebrow="Partecipazione"
         title="Richiesta di iscrizione"
-        description="Invia la domanda di partecipazione per la tua società. Gli organizzatori confermeranno l'iscrizione dopo la verifica dei posti disponibili."
+        description="Invia la domanda di partecipazione per la tua società, anche per più categorie insieme. Gli organizzatori confermeranno l'iscrizione dopo la verifica dei posti disponibili."
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
@@ -167,9 +182,20 @@ export function RegistrationPage() {
             Richiesta inviata con successo!
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            La domanda per <strong>{receipt.teamName}</strong> ({receipt.categoryName}) è stata
-            registrata con stato <strong>In attesa di conferma</strong>.
+            La domanda per la società <strong>{receipt.clubName}</strong> è stata registrata con
+            stato <strong>In attesa di conferma</strong> per{' '}
+            {receipt.categoryNames.length === 1 ? 'la categoria' : 'le categorie'}:
           </p>
+          <ul className="mt-3 flex flex-wrap justify-center gap-2">
+            {receipt.categoryNames.map((name) => (
+              <li
+                key={name}
+                className="rounded-full bg-pitch-50 px-3 py-1 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200"
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
           <div className="mx-auto mt-5 max-w-xs rounded-xl bg-pitch-50 px-5 py-4 ring-1 ring-pitch-200">
             <div className="text-xs font-bold tracking-wider text-pitch-800 uppercase">
               Codice pratica
@@ -227,75 +253,93 @@ export function RegistrationPage() {
 
           <fieldset className="space-y-4">
             <legend className="font-display text-base font-bold text-slate-900">
-              1. Categoria e dati squadra
+              1. Categorie e dati società
             </legend>
 
             <div>
-              <label htmlFor="reg-cat" className="field-label">
-                Categoria <span aria-hidden="true" className="text-rose-600">*</span>
-              </label>
-              <select
-                id="reg-cat"
-                name="category_id"
-                required
-                className="field-select"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                <option value="">Seleziona una categoria...</option>
-                {activeCategories.map((c) => {
-                  const confirmed = teams.filter((t) => t.category_id === c.id).length;
-                  return (
-                    <option key={c.id} value={c.id}>
-                      {c.name} ({c.format}) — {confirmed}/{c.max_teams} confermate
-                    </option>
-                  );
-                })}
-              </select>
-              {selectedCategory && (
-                <p className="mt-1.5 text-xs text-slate-600">
-                  Annate: <strong>{selectedCategory.birth_years ?? 'aperte'}</strong> · Formato:{' '}
-                  <strong>{selectedCategory.format}</strong> · Durata:{' '}
-                  <strong>{selectedCategory.match_duration_min} min</strong>
+              <div id="reg-cat-label" className="field-label">
+                Categorie <span aria-hidden="true" className="text-rose-600">*</span>
+              </div>
+              <p id="reg-cat-hint" className="text-xs text-slate-500">
+                Puoi selezionare una o più categorie: la società verrà iscritta a tutte quelle
+                scelte con un&apos;unica richiesta.
+              </p>
+              {activeCategories.length === 0 ? (
+                <p className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">
+                  Nessuna categoria disponibile al momento.
+                </p>
+              ) : (
+                <div
+                  role="group"
+                  aria-labelledby="reg-cat-label"
+                  aria-describedby="reg-cat-hint"
+                  className="mt-2 grid gap-2.5 sm:grid-cols-2"
+                >
+                  {activeCategories.map((c, index) => {
+                    const confirmed = teams.filter((t) => t.category_id === c.id).length;
+                    const checked = selectedCategoryIds.includes(c.id);
+                    return (
+                      <label
+                        key={c.id}
+                        htmlFor={`reg-cat-${index}`}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition ${
+                          checked
+                            ? 'border-pitch-600 bg-pitch-50 ring-1 ring-pitch-300'
+                            : 'border-slate-200 bg-white hover:border-pitch-300'
+                        }`}
+                      >
+                        <input
+                          id={`reg-cat-${index}`}
+                          name="category_ids"
+                          type="checkbox"
+                          value={c.id}
+                          checked={checked}
+                          onChange={() => toggleCategory(c.id)}
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-pitch-900"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-bold text-slate-900">{c.name}</span>
+                          <span className="mt-0.5 block text-xs text-slate-600">
+                            Annate: {c.birth_years ?? 'aperte'} · {c.format} ·{' '}
+                            {c.match_duration_min} min
+                          </span>
+                          <span
+                            className={`mt-0.5 block text-xs font-semibold ${
+                              confirmed >= c.max_teams ? 'text-petal-700' : 'text-slate-500'
+                            }`}
+                          >
+                            {confirmed}/{c.max_teams} squadre confermate
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              {selectedCategories.length > 0 && (
+                <p className="mt-2 text-xs text-slate-600">
+                  Selezionate:{' '}
+                  <strong>{selectedCategories.map((c) => c.name).join(', ')}</strong>
                 </p>
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="reg-club" className="field-label">
-                  Società sportiva <span aria-hidden="true" className="text-rose-600">*</span>
-                </label>
-                <input
-                  id="reg-club"
-                  name="club_name"
-                  type="text"
-                  required
-                  minLength={2}
-                  autoComplete="organization"
-                  placeholder="Es. ASD Cynthia Genzano"
-                  className="field-input"
-                  value={clubName}
-                  onChange={(e) => setClubName(toUpper(e.target.value))}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="reg-team" className="field-label">
-                  Nome squadra nel torneo <span aria-hidden="true" className="text-rose-600">*</span>
-                </label>
-                <input
-                  id="reg-team"
-                  name="team_name"
-                  type="text"
-                  required
-                  minLength={2}
-                  placeholder="Es. Cynthia Genzano Blu"
-                  className="field-input"
-                  value={teamName}
-                  onChange={(e) => setTeamName(toUpper(e.target.value))}
-                />
-              </div>
+            <div>
+              <label htmlFor="reg-club" className="field-label">
+                Società sportiva <span aria-hidden="true" className="text-rose-600">*</span>
+              </label>
+              <input
+                id="reg-club"
+                name="club_name"
+                type="text"
+                required
+                minLength={2}
+                autoComplete="organization"
+                placeholder="Es. ASD Cynthia Genzano"
+                className="field-input"
+                value={clubName}
+                onChange={(e) => setClubName(toUpper(e.target.value))}
+              />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
@@ -334,7 +378,7 @@ export function RegistrationPage() {
 
               <div>
                 <label htmlFor="reg-players" className="field-label">
-                  N° indicativo atleti
+                  N° indicativo atleti per squadra
                 </label>
                 <input
                   id="reg-players"

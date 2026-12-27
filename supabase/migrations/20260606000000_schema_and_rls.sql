@@ -6,7 +6,8 @@
 --    (comunicati con is_published = true, provvedimenti con published = true).
 --  * Nessuna lettura pubblica di registrations (dati personali) e admins (allowlist).
 --  * Inserimento pubblico in registrations solo con stato "pending", pagamento "unpaid",
---    note admin nulle, iscrizioni aperte e categoria attiva.
+--    note admin nulle, iscrizioni aperte e tutte le categorie selezionate attive
+--    (una richiesta può riguardare più categorie tramite category_ids).
 --  * Tutte le scritture di gestione sono riservate agli utenti presenti in public.admins.
 --  * I loghi squadra sono caricati nel bucket pubblico Supabase Storage "team-logos"
 --    (PNG/JPG/WEBP, max 2 MB); l'URL pubblico è salvato in registrations.logo_url e teams.logo_url.
@@ -107,8 +108,9 @@ create table if not exists public.registrations (
   id uuid primary key default gen_random_uuid(),
   reference_code text not null unique,
   category_id uuid not null references public.categories (id) on delete cascade,
+  category_ids uuid[],
   club_name text not null check (char_length(club_name) between 2 and 150),
-  team_name text not null check (char_length(team_name) between 2 and 150),
+  team_name text check (team_name is null or char_length(team_name) between 2 and 150),
   city text not null check (char_length(city) between 2 and 120),
   colors text check (colors is null or char_length(colors) <= 120),
   logo_url text,
@@ -142,6 +144,16 @@ create table if not exists public.teams (
 -- Aggiunge la colonna logo_url anche a database già esistenti.
 alter table public.registrations add column if not exists logo_url text;
 alter table public.teams add column if not exists logo_url text;
+
+-- Multi-categoria: category_ids contiene tutte le categorie selezionate nella richiesta;
+-- category_id resta valorizzato con la prima categoria per retrocompatibilità.
+-- Il nome squadra nel torneo non è più richiesto (si usa la società sportiva).
+alter table public.registrations add column if not exists category_ids uuid[];
+alter table public.registrations alter column team_name drop not null;
+update public.registrations
+set category_ids = array[category_id]
+where category_id is not null
+  and (category_ids is null or cardinality(category_ids) = 0);
 
 create table if not exists public.groups (
   id uuid primary key default gen_random_uuid(),
@@ -223,6 +235,7 @@ create table if not exists public.bulletins (
 );
 
 create index if not exists registrations_category_idx on public.registrations (category_id);
+create index if not exists registrations_category_ids_idx on public.registrations using gin (category_ids);
 create index if not exists teams_category_idx on public.teams (category_id);
 create index if not exists groups_category_idx on public.groups (category_id);
 create index if not exists matches_category_idx on public.matches (category_id);
@@ -346,10 +359,21 @@ create policy "registrations_public_insert"
       (select ts.registrations_open from public.tournament_settings ts where ts.id = 1),
       true
     )
+    and cardinality(category_ids) >= 1
+    and category_id = category_ids[1]
     and exists (
       select 1
       from public.categories c
       where c.id = category_id and c.is_active = true
+    )
+    and not exists (
+      select 1
+      from unnest(category_ids) as selected(cid)
+      where not exists (
+        select 1
+        from public.categories c
+        where c.id = selected.cid and c.is_active = true
+      )
     )
   );
 

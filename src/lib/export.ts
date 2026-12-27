@@ -19,6 +19,7 @@ import {
   REGISTRATION_STATUS_META,
   ROLE_TYPE_LABELS,
 } from './format';
+import { getRegistrationCategoryNames } from './registrations';
 import { computeStandings } from './tournament';
 
 type CellValue = string | number | boolean | null | undefined;
@@ -94,9 +95,8 @@ export function buildRegistrationsExport(
       'Codice pratica',
       'Stato',
       'Pagamento',
-      'Categoria',
+      'Categorie',
       'Società',
-      'Squadra',
       'Città',
       'Colori sociali',
       'N° atleti',
@@ -111,9 +111,8 @@ export function buildRegistrationsExport(
       r.reference_code,
       REGISTRATION_STATUS_META[r.status].label,
       PAYMENT_STATUS_META[r.payment_status].label,
-      categoryMap.get(r.category_id)?.name ?? '',
+      getRegistrationCategoryNames(r, categoryMap).join(', '),
       r.club_name,
-      r.team_name,
       r.city,
       r.colors ?? '',
       r.players_count ?? '',

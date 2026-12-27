@@ -9,6 +9,10 @@ import { ModalDialog } from '../../components/ModalDialog';
 import { TeamLogo } from '../../components/TeamLogo';
 import { buildRegistrationsExport } from '../../lib/export';
 import {
+  getRegistrationCategoryIds,
+  getRegistrationCategoryNames,
+} from '../../lib/registrations';
+import {
   formatDate,
   PAYMENT_STATUS_META,
   REGISTRATION_STATUS_META,
@@ -39,48 +43,70 @@ export function RegistrationsTab({
       registrations.filter(
         (r) =>
           (statusFilter === 'all' || r.status === statusFilter) &&
-          (catFilter === 'all' || r.category_id === catFilter),
+          (catFilter === 'all' || getRegistrationCategoryIds(r).includes(catFilter)),
       ),
     [registrations, statusFilter, catFilter],
   );
 
-  const teamByRegId = useMemo(
-    () => new Set(teams.map((t) => t.registration_id).filter(Boolean)),
-    [teams],
-  );
+  // Per ogni richiesta, categorie per cui esiste già una squadra creata dalla conferma.
+  const teamCategoriesByRegId = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const t of teams) {
+      if (!t.registration_id) continue;
+      const set = map.get(t.registration_id) ?? new Set<string>();
+      set.add(t.category_id);
+      map.set(t.registration_id, set);
+    }
+    return map;
+  }, [teams]);
 
   async function confirmAndCreateTeam(reg: Registration) {
     setBusyId(reg.id);
     setError(null);
+    let created = 0;
     try {
+      const categoryIds = getRegistrationCategoryIds(reg);
+      if (categoryIds.length === 0) {
+        throw new Error('La richiesta non contiene categorie valide.');
+      }
+
+      const existingCategories = teamCategoriesByRegId.get(reg.id) ?? new Set<string>();
+      const missingCategories = categoryIds.filter((id) => !existingCategories.has(id));
+
+      // Crea prima le squadre mancanti (una per categoria), poi conferma la richiesta:
+      // in caso di errore parziale un nuovo clic completa solo quelle mancanti.
+      for (const categoryId of missingCategories) {
+        const { error: teamErr } = await supabase.from('teams').insert({
+          category_id: categoryId,
+          registration_id: reg.id,
+          name: reg.club_name,
+          club_name: reg.club_name,
+          city: reg.city,
+          colors: reg.colors,
+          ...(reg.logo_url ? { logo_url: reg.logo_url } : {}),
+        });
+        if (teamErr) {
+          const msg = (teamErr.message ?? '').toLowerCase();
+          if (isUniqueViolation(teamErr) || msg.includes('duplicate')) continue;
+          throw teamErr;
+        }
+        created += 1;
+      }
+
       const { error: updErr } = await supabase
         .from('registrations')
         .update({ status: 'confirmed' })
         .eq('id', reg.id);
       if (updErr) throw updErr;
 
-      if (!teamByRegId.has(reg.id)) {
-        const { error: teamErr } = await supabase.from('teams').insert({
-          category_id: reg.category_id,
-          registration_id: reg.id,
-          name: reg.team_name,
-          club_name: reg.club_name,
-          city: reg.city,
-          colors: reg.colors,
-          ...(reg.logo_url ? { logo_url: reg.logo_url } : {}),
-        });
-        if (
-          teamErr &&
-          !isUniqueViolation(teamErr) &&
-          !(teamErr.message ?? '').toLowerCase().includes('duplicate')
-        ) {
-          throw teamErr;
-        }
-      }
-
       await onChanged();
-      notify(`Iscrizione confermata e squadra "${reg.team_name}" aggiunta al torneo.`);
+      notify(
+        created > 0
+          ? `Iscrizione confermata: ${created} ${created === 1 ? 'squadra creata' : 'squadre create'} per "${reg.club_name}".`
+          : `Iscrizione di "${reg.club_name}" confermata.`,
+      );
     } catch (err) {
+      if (created > 0) await onChanged();
       setError(getErrorMessage(err, 'Errore durante la conferma.'));
     } finally {
       setBusyId(null);
@@ -129,7 +155,7 @@ export function RegistrationsTab({
   }
 
   async function deleteRegistration(reg: Registration) {
-    if (!window.confirm(`Eliminare la richiesta di "${reg.team_name}" (${reg.reference_code})?`)) {
+    if (!window.confirm(`Eliminare la richiesta di "${reg.club_name}" (${reg.reference_code})?`)) {
       return;
     }
     setBusyId(reg.id);
@@ -206,9 +232,11 @@ export function RegistrationsTab({
       ) : (
         <div className="grid gap-4">
           {filtered.map((reg) => {
-            const cat = categoryMap.get(reg.category_id);
+            const catIds = getRegistrationCategoryIds(reg);
+            const teamCatIds = teamCategoriesByRegId.get(reg.id) ?? new Set<string>();
+            const teamsCreatedCount = catIds.filter((id) => teamCatIds.has(id)).length;
+            const allTeamsExist = catIds.length > 0 && teamsCreatedCount === catIds.length;
             const isBusy = busyId === reg.id;
-            const hasTeam = teamByRegId.has(reg.id);
             return (
               <article
                 key={reg.id}
@@ -226,24 +254,30 @@ export function RegistrationsTab({
                       <Badge className={PAYMENT_STATUS_META[reg.payment_status].className}>
                         {PAYMENT_STATUS_META[reg.payment_status].label}
                       </Badge>
-                      {cat && (
-                        <Badge className="border-pitch-200 bg-pitch-50 text-pitch-900">
-                          {cat.name}
-                        </Badge>
-                      )}
+                      {catIds.map((id) => {
+                        const cat = categoryMap.get(id);
+                        return (
+                          <Badge
+                            key={id}
+                            className="border-pitch-200 bg-pitch-50 text-pitch-900"
+                          >
+                            {cat?.name ?? 'Categoria rimossa'}
+                          </Badge>
+                        );
+                      })}
                     </div>
                     <div className="mt-2 flex items-center gap-3">
                       <TeamLogo
                         url={reg.logo_url}
-                        alt={`Logo ${reg.team_name}`}
+                        alt={`Logo ${reg.club_name}`}
                         className="h-12 w-12 rounded-xl border border-slate-200 bg-white p-1"
                       />
                       <div>
                         <h3 className="font-display text-lg font-bold text-slate-900">
-                          {reg.team_name}
+                          {reg.club_name}
                         </h3>
                         <p className="text-sm text-slate-600">
-                          {reg.club_name} · {reg.city}
+                          {reg.city}
                           {reg.colors ? ` · ${reg.colors}` : ''}
                           {reg.players_count ? ` · ~${reg.players_count} atleti` : ''}
                         </p>
@@ -285,7 +319,7 @@ export function RegistrationsTab({
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                  {reg.status !== 'confirmed' && (
+                  {(reg.status !== 'confirmed' || !allTeamsExist) && (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -293,12 +327,20 @@ export function RegistrationsTab({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-60 cursor-pointer"
                     >
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      Conferma e crea squadra
+                      {reg.status !== 'confirmed'
+                        ? 'Conferma e crea squadre'
+                        : 'Crea squadre mancanti'}
                     </button>
                   )}
-                  {reg.status === 'confirmed' && hasTeam && (
+                  {reg.status === 'confirmed' && allTeamsExist && (
                     <span className="text-xs font-semibold text-emerald-700">
-                      ✓ Squadra presente in elenco
+                      ✓ {teamsCreatedCount === 1 ? 'Squadra presente' : 'Squadre presenti'} in
+                      elenco ({teamsCreatedCount}/{catIds.length})
+                    </span>
+                  )}
+                  {reg.status === 'confirmed' && !allTeamsExist && teamsCreatedCount > 0 && (
+                    <span className="text-xs font-semibold text-amber-700">
+                      Squadre create: {teamsCreatedCount}/{catIds.length}
                     </span>
                   )}
                   {reg.status !== 'waitlist' && reg.status !== 'confirmed' && (
@@ -337,7 +379,7 @@ export function RegistrationsTab({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void deleteRegistration(reg)}
-                    aria-label={`Elimina richiesta ${reg.team_name}`}
+                    aria-label={`Elimina richiesta ${reg.club_name}`}
                     className="ml-auto inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -358,7 +400,11 @@ export function RegistrationsTab({
         {editing && (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
-              Squadra: <strong>{editing.team_name}</strong> ({editing.club_name})
+              Società: <strong>{editing.club_name}</strong> ({editing.city})
+            </p>
+            <p className="text-xs text-slate-500">
+              Categorie:{' '}
+              <strong>{getRegistrationCategoryNames(editing, categoryMap).join(', ') || '—'}</strong>
             </p>
             <div>
               <label htmlFor="edit-pay" className="field-label">

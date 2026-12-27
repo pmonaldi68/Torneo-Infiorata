@@ -37,8 +37,10 @@ export interface Registration {
   id: string;
   reference_code: string;
   category_id: string;
+  category_ids: string[] | null;
   club_name: string;
-  team_name: string;
+  /** @deprecated Non più richiesto dal modulo; mantenuto per compatibilità con i dati esistenti. */
+  team_name: string | null;
   city: string;
   colors: string | null;
   logo_url: string | null;
