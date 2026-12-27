@@ -16,6 +16,7 @@ import {
 import { useTournamentData } from '../context/TournamentDataContext';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './BrandLogo';
+import { PitchLines } from './PitchLines';
 import { formatOrganizerLine } from '../lib/format';
 
 const PUBLIC_NAV = [
@@ -61,8 +62,12 @@ export function Layout({ children }: { children: ReactNode }) {
       </button>
 
       <header className="sticky top-0 z-30 border-b border-petal-400/70 bg-gradient-to-r from-pitch-950 via-pitch-950 to-pitch-900 text-white shadow-md">
+        <div className="scroll-progress" aria-hidden="true" />
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5 text-white no-underline">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2.5 text-white no-underline transition-transform duration-300 hover:scale-[1.02]"
+          >
             <BrandLogo className="h-10 w-auto object-contain drop-shadow-[0_2px_6px_rgba(7,13,62,0.55)] sm:h-11" />
             <div className="leading-tight">
               <div className="font-display text-base font-extrabold tracking-tight sm:text-lg">
@@ -132,7 +137,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <nav
             id="mobile-nav-drawer"
             aria-label="Menu mobile"
-            className="border-t border-white/15 bg-pitch-950/95 px-4 py-3 xl:hidden"
+            className="mobile-nav-enter border-t border-white/15 bg-pitch-950/95 px-4 py-3 xl:hidden"
           >
             <ul className="grid gap-1">
               {PUBLIC_NAV.map(({ to, label, icon: Icon, end }) => (
@@ -152,6 +157,10 @@ export function Layout({ children }: { children: ReactNode }) {
             </ul>
           </nav>
         )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-petal-400/70 to-transparent"
+        />
       </header>
 
       <main
@@ -159,11 +168,23 @@ export function Layout({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 focus:outline-none sm:px-6 sm:py-8"
       >
-        {children}
+        <div key={location.pathname} className="page-enter">
+          {children}
+        </div>
       </main>
 
-      <footer className="mt-12 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <footer className="relative mt-12 overflow-hidden border-t border-slate-200 bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -bottom-20 h-52 w-52 text-pitch-900/5"
+        >
+          <PitchLines className="h-full w-full" />
+        </div>
+        <div className="relative mx-auto flex max-w-7xl flex-col gap-4 px-4 py-6 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-3">
             <BrandLogo className="h-9 w-auto shrink-0 object-contain sm:h-10" />
             <div>

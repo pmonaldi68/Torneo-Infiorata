@@ -50,7 +50,16 @@ body {
   margin: 0;
   min-block-size: 100dvh;
   background-color: var(--surface-canvas);
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, rgb(70 147 237 / 0.09), transparent 60%),
+    radial-gradient(48rem 36rem at -10% 6%, rgb(202 183 106 / 0.11), transparent 55%);
+  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: rgb(202 183 106 / 0.45);
+  color: #070d3e;
 }
 
 h1, h2, h3, .font-display {
@@ -297,6 +306,253 @@ dialog.app-dialog::backdrop {
   position: absolute;
   inset: auto 0.6rem 0.18rem;
   border-block-end: 2px solid #cab76a;
+  transform-origin: center;
+  animation: nav-line-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nav-line-in {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion & graphics (Cynthia 1920 palette unchanged)
+   Inspired by modern football-club templates: poster hero, pitch line art,
+   blur/rise reveal on scroll, subtle lift on cards, scroll progress bar.
+   --------------------------------------------------------------------------- */
+
+/* Scroll progress bar (CSS scroll-driven animation, progressive enhancement) */
+.scroll-progress {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(90deg, #cab76a, #4693ed 55%, #cab76a);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: scroll-progress-linear linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+@keyframes scroll-progress-linear {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Hero entrance (staggered via --hero-delay) */
+.hero-anim {
+  animation: hero-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--hero-delay, 0ms);
+}
+
+.hero-title {
+  animation: hero-title-rise 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--hero-delay, 0ms);
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes hero-title-rise {
+  from {
+    opacity: 0;
+    clip-path: inset(100% 0 0);
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+
+.pitch-float {
+  animation: pitch-float 16s ease-in-out infinite alternate;
+}
+
+@keyframes pitch-float {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-1deg);
+  }
+  to {
+    transform: translate3d(0, -14px, 0) rotate(1.5deg);
+  }
+}
+
+/* Blur/rise reveal on scroll */
+.reveal {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(18px);
+  transition:
+    opacity 700ms ease,
+    filter 850ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 850ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* Subtle lift on interactive cards */
+.card-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 200ms ease;
+}
+
+@media (hover: hover) {
+  .card-lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px -20px rgb(7 13 62 / 0.35);
+  }
+}
+
+/* Occupancy progress bar inside category cards */
+.occupancy-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1a2db0, #4693ed 65%, #cab76a);
+  transform-origin: left center;
+  animation: occupancy-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--bar-delay, 0ms);
+}
+
+@keyframes occupancy-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Page transition on route change */
+.page-enter {
+  animation: page-enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mobile menu entrance */
+.mobile-nav-enter {
+  animation: mobile-nav-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top center;
+}
+
+@keyframes mobile-nav-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* Pulsing ring for live indicators */
+.live-dot {
+  position: relative;
+}
+
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid rgb(220 38 38 / 0.45);
+  animation: live-ring 1.8s ease-out infinite;
+}
+
+@keyframes live-ring {
+  from {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scroll-progress {
+    display: none;
+  }
+
+  .reveal,
+  .hero-anim,
+  .hero-title,
+  .page-enter,
+  .mobile-nav-enter,
+  .nav-link[aria-current="page"]::after,
+  .occupancy-bar > span,
+  .pitch-float,
+  .live-dot::after {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+
+  .card-lift:hover {
+    transform: none;
+  }
+
+  .live-dot::after {
+    display: none;
+  }
+}
+
+@media print {
+  .reveal,
+  .hero-anim,
+  .hero-title,
+  .page-enter {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    clip-path: none !important;
+    animation: none !important;
+  }
+
+  .scroll-progress {
+    display: none !important;
+  }
 }
 
 /* Print styles for official bulletins (Comunicati Ufficiali) */

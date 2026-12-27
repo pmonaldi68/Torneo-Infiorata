@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, ExternalLink, MapPin } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
+import { PitchLines } from '../components/PitchLines';
+import { Reveal } from '../components/Reveal';
 import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { getPitchMapsUrl } from '../lib/maps';
 
@@ -37,15 +39,23 @@ export function PitchesPage() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {pitches.map((p) => {
+            {pitches.map((p, index) => {
               const mapsUrl = getPitchMapsUrl(p, settings?.location);
               const scheduledMatches = matches.filter((m) => m.pitch_id === p.id).length;
               return (
-                <article
+                <Reveal
                   key={p.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                  as="article"
+                  delay={Math.min(index * 60, 300)}
+                  className="card-lift group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-pitch-300"
                 >
-                  <div>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-8 -bottom-10 h-28 w-32 text-pitch-900/5 transition-transform duration-500 group-hover:scale-105"
+                  >
+                    <PitchLines className="h-full w-full" />
+                  </div>
+                  <div className="relative">
                     <h2 className="flex items-start gap-2 font-display text-lg font-bold text-slate-900">
                       <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-pitch-700" aria-hidden="true" />
                       <span>{p.name}</span>
@@ -68,14 +78,14 @@ export function PitchesPage() {
                       href={mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-pitch-800"
+                      className="relative mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-pitch-900 px-4 py-2.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-pitch-800"
                     >
                       <MapPin className="h-4 w-4" aria-hidden="true" />
                       {p.maps_url ? 'Apri in Google Maps' : 'Cerca su Google Maps'}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   )}
-                </article>
+                </Reveal>
               );
             })}
           </div>
