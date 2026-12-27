@@ -6,7 +6,8 @@ Applicazione web pubblicata su **GitHub Pages** (`React + Vite + TypeScript + Ta
 
 ### Area pubblica
 - **Home**: panoramica del torneo, statistiche, gare in corso, ultimi risultati, prossime gare (solo con orario futuro), comunicati in evidenza.
-- **Calendario & Risultati**: filtri per categoria, girone/fase finale, stato gara e ricerca per squadra o campo.
+- **Calendario & Risultati**: filtri per categoria, girone/fase finale, stato gara e ricerca per squadra o campo; il nome del campo è cliccabile e apre Google Maps.
+- **Campi di gioco** (`#/campi`): elenco pubblico degli impianti con indirizzo, superficie, note e pulsante **Apri in Google Maps**; sezione dedicata anche in Home e collegamenti dai link del campo in calendario, risultati e area admin.
 - **Classifiche**: calcolo automatico (`Pti, G, V, N, P, GF, GS, DR, FP`). In caso di parità tra più squadre si applica la **classifica avulsa** (punti, differenza reti e gol fatti negli scontri diretti tra le squadre appaiate), poi differenza reti generale, gol fatti, fair play e ordine alfabetico.
 - **Disciplina**: squalificati in corso, diffidati e storico dei provvedimenti pubblicati. Le ammonizioni generano automaticamente la giornata di squalifica al raggiungimento della soglia della categoria (ogni N gialli).
 - **Comunicati ufficiali**: albo comunicati con vista dettaglio e pulsante **Stampa / PDF**. Solo i comunicati pubblicati sono visibili pubblicamente.
@@ -15,7 +16,7 @@ Applicazione web pubblicata su **GitHub Pages** (`React + Vite + TypeScript + Ta
 ### Area Organizzatori (`#/admin`)
 Caricata in modo differito (*lazy*) e protetta tramite Supabase Auth + allowlist `public.admins`:
 - Gestione richieste di iscrizione (conferma con creazione automatica squadra e trasferimento logo, lista d'attesa, rifiuta, pagamento, note interne).
-- CRUD categorie giovanili e campi da gioco.
+- CRUD categorie giovanili e campi da gioco, con **link Google Maps** per ogni impianto (se assente, l'app genera una ricerca automatica per nome/indirizzo).
 - Gestione squadre (con inserimento, modifica e rimozione del logo), gironi e **sorteggio casuale** (con pulizia delle gare dei gironi non più valide).
 - **Generatore automatico del calendario girone all'italiana**: una gara per ogni coppia di squadre, alternanza casa/trasferta bilanciata, distribuzione per giornata su tutti i campi evitando sovrapposizioni di campo/squadra; rigenerando un girone il vecchio calendario viene sostituito in modo sicuro.
 - Gestione gare e fase finale, salvataggio rapido dei risultati inline.
@@ -39,7 +40,7 @@ Il file è idempotente e può essere eseguito dallo **SQL Editor di Supabase** o
 - tutte le scritture gestionali richiedono un utente presente in `public.admins`;
 - il file crea/aggiorna anche il bucket pubblico Supabase Storage `team-logos` (PNG/JPG/WEBP, max 2 MB), con lettura pubblica, caricamento consentito dal modulo iscrizione e modifica/rimozione riservata agli admin. Le colonne `logo_url` di `registrations` e `teams` vengono aggiunte anche a database già esistenti (`add column if not exists`).
 
-La migrazione è idempotente e va rieseguita nel **SQL Editor** di Supabase dopo questo aggiornamento per attivare colonne logo, bucket e policy Storage. Per un database azzerato, `create table if not exists` crea le tabelle mancanti ma non modifica quelle già esistenti: se il progetto Supabase contiene già tabelle create manualmente, eliminare prima le tabelle dello schema `public` e poi eseguire il file; include anche la riga base di `tournament_settings`.
+La migrazione è idempotente e va rieseguita nel **SQL Editor** di Supabase dopo questo aggiornamento per attivare le colonne `logo_url` / `maps_url`, il bucket e le policy Storage. Per un database azzerato, `create table if not exists` crea le tabelle mancanti ma non modifica quelle già esistenti: se il progetto Supabase contiene già tabelle create manualmente, eliminare prima le tabelle dello schema `public` e poi eseguire il file; include anche la riga base di `tournament_settings`.
 
 ## Configurazione primo amministratore
 

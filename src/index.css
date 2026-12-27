@@ -88,7 +88,7 @@ h1, h2, h3, .font-display {
 }
 
 /* Free-text fields always display uppercase (emails/passwords and numeric/date inputs excluded) */
-.field-input:not([type="email"]):not([type="password"]):not([type="number"]):not([type="date"]):not([type="time"]):not([type="datetime-local"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([autocomplete="current-password"]):not([autocomplete="new-password"]),
+.field-input:not([type="email"]):not([type="password"]):not([type="number"]):not([type="date"]):not([type="time"]):not([type="datetime-local"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([data-normal-case]):not([autocomplete="current-password"]):not([autocomplete="new-password"]),
 .field-textarea {
   text-transform: uppercase;
 }

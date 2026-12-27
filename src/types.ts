@@ -86,6 +86,7 @@ export interface Pitch {
   name: string;
   surface: string | null;
   location: string | null;
+  maps_url: string | null;
   notes: string | null;
 }
 

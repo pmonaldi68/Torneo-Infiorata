@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Check, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Check, ExternalLink, MapPin, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { Badge, ErrorBanner } from '../../components/UI';
@@ -7,6 +7,7 @@ import { ExportButtons } from '../../components/ExportButtons';
 import { ModalDialog } from '../../components/ModalDialog';
 import { buildMatchesExport } from '../../lib/export';
 import { formatDateTime, MATCH_STATUS_META, toLocalDatetimeInput, toUpper } from '../../lib/format';
+import { getPitchMapsUrl } from '../../lib/maps';
 import { generateRoundRobin } from '../../lib/tournament';
 import type { Match, MatchStatus } from '../../types';
 
@@ -17,7 +18,7 @@ export function MatchesTab({
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
 }) {
-  const { categories, groups, groupTeams, teams, pitches, matches, categoryMap, teamMap, groupMap, pitchMap } =
+  const { settings, categories, groups, groupTeams, teams, pitches, matches, categoryMap, teamMap, groupMap, pitchMap } =
     useTournamentData();
 
   const [catFilter, setCatFilter] = useState('all');
@@ -407,6 +408,8 @@ export function MatchesTab({
         {filteredMatches.map((m) => {
           const home = (m.home_team_id ? teamMap.get(m.home_team_id)?.name : m.home_label) ?? 'TBD';
           const away = (m.away_team_id ? teamMap.get(m.away_team_id)?.name : m.away_label) ?? 'TBD';
+          const pitch = m.pitch_id ? pitchMap.get(m.pitch_id) : undefined;
+          const pitchMapsUrl = getPitchMapsUrl(pitch, settings?.location);
           const draft = draftScores[m.id] ?? {
             home: m.home_score !== null ? String(m.home_score) : '',
             away: m.away_score !== null ? String(m.away_score) : '',
@@ -422,7 +425,21 @@ export function MatchesTab({
                   <span>· {m.group_id ? groupMap.get(m.group_id)?.name : 'Fase Finale'}</span>
                   <span>· {m.round_name}</span>
                   <span>· {formatDateTime(m.kickoff_at)}</span>
-                  {m.pitch_id && <span>· {pitchMap.get(m.pitch_id)?.name}</span>}
+                  {pitch && (pitchMapsUrl ? (
+                    <a
+                      href={pitchMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 font-semibold text-pitch-800 hover:underline"
+                      title={`Apri ${pitch.name} in Google Maps`}
+                    >
+                      · <MapPin className="h-3 w-3" aria-hidden="true" />
+                      {pitch.name}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <span>· {pitch.name}</span>
+                  ))}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-slate-900">
                   <span>{home}</span>

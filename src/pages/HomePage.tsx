@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CalendarDays,
   ClipboardPen,
+  ExternalLink,
   FileText,
   MapPin,
   Pin,
@@ -20,6 +21,7 @@ import {
   formatDateTime,
   MATCH_STATUS_META,
 } from '../lib/format';
+import { getPitchMapsUrl } from '../lib/maps';
 import { computeDisciplineSummaries } from '../lib/tournament';
 
 export function HomePage() {
@@ -27,6 +29,7 @@ export function HomePage() {
     settings,
     categories,
     teams,
+    pitches,
     matches,
     disciplineEvents,
     bulletins,
@@ -175,6 +178,28 @@ export function HomePage() {
                     {m.home_team_id ? teamMap.get(m.home_team_id)?.name : m.home_label} vs{' '}
                     {m.away_team_id ? teamMap.get(m.away_team_id)?.name : m.away_label}
                   </div>
+                  {(() => {
+                    const pitch = m.pitch_id ? pitchMap.get(m.pitch_id) : undefined;
+                    const mapsUrl = getPitchMapsUrl(pitch, settings?.location);
+                    if (!pitch) return null;
+                    return mapsUrl ? (
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-pitch-800 hover:underline"
+                      >
+                        <MapPin className="h-3 w-3" aria-hidden="true" />
+                        {pitch.name}
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500">
+                        <MapPin className="h-3 w-3" aria-hidden="true" />
+                        {pitch.name}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div className="font-display text-xl font-extrabold text-red-700 tabular-nums">
                   {m.home_score ?? 0} - {m.away_score ?? 0}
@@ -231,6 +256,52 @@ export function HomePage() {
         </div>
       </section>
 
+      {/* Pitches */}
+      {pitches.length > 0 && (
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-bold text-slate-900">Campi di gioco</h2>
+            <Link to="/campi" className="text-sm font-semibold text-pitch-800 hover:underline">
+              Tutti i campi e le mappe →
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {pitches.map((p) => {
+              const mapsUrl = getPitchMapsUrl(p, settings?.location);
+              return (
+                <div
+                  key={p.id}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                >
+                  <div>
+                    <div className="flex items-start gap-1.5 font-semibold text-slate-900">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-pitch-700" aria-hidden="true" />
+                      <span>{p.name}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {p.surface ?? 'Superficie n/d'}
+                      {p.location ? ` · ${p.location}` : ''}
+                    </p>
+                  </div>
+                  {mapsUrl && (
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1.5 self-start rounded-lg bg-pitch-50 px-2.5 py-1.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100"
+                    >
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      {p.maps_url ? 'Apri in Google Maps' : 'Cerca su Google Maps'}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Matches grid */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -255,6 +326,24 @@ export function HomePage() {
                         · {m.group_id ? groupMap.get(m.group_id)?.name : m.round_name}
                       </span>
                       <span>· {formatDateTime(m.kickoff_at)}</span>
+                      {(() => {
+                        const pitch = m.pitch_id ? pitchMap.get(m.pitch_id) : undefined;
+                        const mapsUrl = getPitchMapsUrl(pitch, settings?.location);
+                        if (!pitch) return null;
+                        return mapsUrl ? (
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 font-semibold text-pitch-800 hover:underline"
+                          >
+                            · {pitch.name}
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span>· {pitch.name}</span>
+                        );
+                      })()}
                     </div>
                     <div className="mt-0.5 truncate text-sm font-semibold text-slate-900">
                       {m.home_team_id ? teamMap.get(m.home_team_id)?.name : m.home_label} —{' '}
@@ -298,7 +387,24 @@ export function HomePage() {
                       <span>
                         · {m.group_id ? groupMap.get(m.group_id)?.name : m.round_name}
                       </span>
-                      {m.pitch_id && <span>· {pitchMap.get(m.pitch_id)?.name}</span>}
+                      {(() => {
+                        const pitch = m.pitch_id ? pitchMap.get(m.pitch_id) : undefined;
+                        const mapsUrl = getPitchMapsUrl(pitch, settings?.location);
+                        if (!pitch) return null;
+                        return mapsUrl ? (
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 font-semibold text-pitch-800 hover:underline"
+                          >
+                            · {pitch.name}
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span>· {pitch.name}</span>
+                        );
+                      })()}
                     </div>
                     <div className="mt-0.5 truncate text-sm font-semibold text-slate-900">
                       {m.home_team_id ? teamMap.get(m.home_team_id)?.name : m.home_label} vs{' '}

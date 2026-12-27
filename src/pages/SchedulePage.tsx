@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, MapPin, Search, User } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CalendarDays, ExternalLink, MapPin, Search, User } from 'lucide-react';
 import { useTournamentData } from '../context/TournamentDataContext';
 import { Badge, EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/UI';
 import { TeamLogo } from '../components/TeamLogo';
 import { formatDateTime, MATCH_STATUS_META } from '../lib/format';
+import { getPitchMapsUrl } from '../lib/maps';
 import type { MatchStatus } from '../types';
 
 export function SchedulePage() {
   const [searchParams] = useSearchParams();
   const {
+    settings,
     categories,
     groups,
     matches,
@@ -73,7 +75,16 @@ export function SchedulePage() {
       <PageHeader
         eyebrow="Programma e risultati"
         title="Calendario gare"
-        description="Consulta tutte le partite del torneo filtrate per categoria, girone, stato o squadra."
+        description="Consulta tutte le partite del torneo filtrate per categoria, girone, stato o squadra. Clicca sul nome del campo per aprirlo su Google Maps."
+        actions={
+          <Link
+            to="/campi"
+            className="inline-flex items-center gap-2 rounded-xl bg-pitch-50 px-4 py-2.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100"
+          >
+            <MapPin className="h-4 w-4" aria-hidden="true" />
+            Tutti i campi e le mappe
+          </Link>
+        }
       />
 
       {error && <ErrorBanner message={error} onRetry={() => void refresh()} />}
@@ -182,7 +193,9 @@ export function SchedulePage() {
                   const awayTeam = m.away_team_id ? teamMap.get(m.away_team_id) : undefined;
                   const homeName = (homeTeam?.name ?? m.home_label) ?? 'TBD';
                   const awayName = (awayTeam?.name ?? m.away_label) ?? 'TBD';
-                  const pitchName = m.pitch_id ? pitchMap.get(m.pitch_id)?.name : null;
+                  const pitch = m.pitch_id ? pitchMap.get(m.pitch_id) : undefined;
+                  const pitchName = pitch?.name ?? null;
+                  const pitchMapsUrl = getPitchMapsUrl(pitch, settings?.location);
                   const showScore = m.status === 'finished' || m.status === 'live';
 
                   return (
@@ -193,9 +206,25 @@ export function SchedulePage() {
                       <div className="text-xs text-slate-600">
                         <div className="font-semibold text-slate-900">{formatDateTime(m.kickoff_at)}</div>
                         {pitchName && (
-                          <div className="mt-0.5 inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-pitch-700" aria-hidden="true" />
-                            {pitchName}
+                          <div className="mt-0.5">
+                            {pitchMapsUrl ? (
+                              <a
+                                href={pitchMapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Apri ${pitchName} in Google Maps`}
+                                className="inline-flex items-center gap-1 font-medium text-pitch-800 hover:underline"
+                              >
+                                <MapPin className="h-3.5 w-3.5 text-pitch-700" aria-hidden="true" />
+                                {pitchName}
+                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3.5 w-3.5 text-pitch-700" aria-hidden="true" />
+                                {pitchName}
+                              </span>
+                            )}
                           </div>
                         )}
                         {m.referee_name && (

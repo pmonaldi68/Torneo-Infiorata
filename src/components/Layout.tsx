@@ -5,6 +5,7 @@ import {
   ClipboardPen,
   FileText,
   Home,
+  MapPin,
   Menu,
   RefreshCw,
   ShieldAlert,
@@ -20,6 +21,7 @@ import { formatOrganizerLine } from '../lib/format';
 const PUBLIC_NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/calendario', label: 'Calendario', icon: CalendarDays },
+  { to: '/campi', label: 'Campi', icon: MapPin },
   { to: '/classifiche', label: 'Classifiche', icon: Trophy },
   { to: '/disciplina', label: 'Disciplina', icon: ShieldAlert },
   { to: '/comunicati', label: 'Comunicati', icon: FileText },
@@ -70,7 +72,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <nav aria-label="Navigazione principale" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Navigazione principale" className="hidden items-center gap-1 xl:flex">
             {PUBLIC_NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
@@ -115,7 +117,7 @@ export function Layout({ children }: { children: ReactNode }) {
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
               aria-label={mobileMenuOpen ? 'Chiudi menu' : 'Apri menu'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 lg:hidden cursor-pointer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-white/20 xl:hidden cursor-pointer"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -130,7 +132,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <nav
             id="mobile-nav-drawer"
             aria-label="Menu mobile"
-            className="border-t border-white/15 bg-pitch-950/95 px-4 py-3 lg:hidden"
+            className="border-t border-white/15 bg-pitch-950/95 px-4 py-3 xl:hidden"
           >
             <ul className="grid gap-1">
               {PUBLIC_NAV.map(({ to, label, icon: Icon, end }) => (
@@ -182,6 +184,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 {lastUpdated.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
+            <Link to="/campi" className="font-semibold text-pitch-800 hover:underline">
+              Campi e Google Maps
+            </Link>
             <Link to="/admin" className="font-semibold text-pitch-800 hover:underline">
               Accesso Organizzatori
             </Link>

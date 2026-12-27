@@ -96,8 +96,12 @@ create table if not exists public.pitches (
   name text not null check (char_length(name) between 1 and 120),
   surface text,
   location text,
+  maps_url text,
   notes text
 );
+
+-- Aggiunge il link Google Maps anche a database già esistenti.
+alter table public.pitches add column if not exists maps_url text;
 
 create table if not exists public.registrations (
   id uuid primary key default gen_random_uuid(),

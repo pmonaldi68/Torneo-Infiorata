@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTournamentData } from '../../context/TournamentDataContext';
 import { supabase } from '../../lib/supabase';
 import { ErrorBanner } from '../../components/UI';
 import { ModalDialog } from '../../components/ModalDialog';
 import { toUpper } from '../../lib/format';
+import { getPitchMapsUrl, normalizeMapsUrl } from '../../lib/maps';
 import type { Category, Pitch } from '../../types';
 
 const CATEGORY_FORMATS = ['CALCIO A 5', 'CALCIO A 11'] as const;
@@ -31,7 +32,7 @@ export function CategoriesPitchesTab({
   onChanged: () => Promise<void>;
   notify: (msg: string) => void;
 }) {
-  const { categories, pitches } = useTournamentData();
+  const { settings, categories, pitches } = useTournamentData();
   const [error, setError] = useState<string | null>(null);
 
   // Category modal
@@ -41,8 +42,9 @@ export function CategoriesPitchesTab({
 
   // Pitch modal
   const [pitchOpen, setPitchOpen] = useState(false);
+  const [pitchError, setPitchError] = useState<string | null>(null);
   const [editingPitch, setEditingPitch] = useState<Pitch | null>(null);
-  const [pitchForm, setPitchForm] = useState({ name: '', surface: '', location: '', notes: '' });
+  const [pitchForm, setPitchForm] = useState({ name: '', surface: '', location: '', maps_url: '', notes: '' });
 
   function openNewCat() {
     setEditingCat(null);
@@ -121,7 +123,8 @@ export function CategoriesPitchesTab({
 
   function openNewPitch() {
     setEditingPitch(null);
-    setPitchForm({ name: '', surface: 'ERBA SINTETICA', location: '', notes: '' });
+    setPitchForm({ name: '', surface: 'ERBA SINTETICA', location: '', maps_url: '', notes: '' });
+    setPitchError(null);
     setPitchOpen(true);
   }
 
@@ -131,25 +134,35 @@ export function CategoriesPitchesTab({
       name: toUpper(p.name),
       surface: toUpper(p.surface ?? ''),
       location: toUpper(p.location ?? ''),
+      maps_url: p.maps_url ?? '',
       notes: toUpper(p.notes ?? ''),
     });
+    setPitchError(null);
     setPitchOpen(true);
   }
 
   async function savePitch(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setPitchError(null);
+    const rawMapsUrl = pitchForm.maps_url.trim();
+    const mapsUrl = rawMapsUrl ? normalizeMapsUrl(rawMapsUrl) : null;
+    if (rawMapsUrl && !mapsUrl) {
+      setPitchError('Inserisci un link Google Maps valido (es. https://maps.google.com/...).');
+      return;
+    }
     const payload = {
       name: toUpper(pitchForm.name.trim()),
       surface: toUpper(pitchForm.surface.trim()) || null,
       location: toUpper(pitchForm.location.trim()) || null,
+      maps_url: mapsUrl,
       notes: toUpper(pitchForm.notes.trim()) || null,
     };
     const res = editingPitch
       ? await supabase.from('pitches').update(payload).eq('id', editingPitch.id)
       : await supabase.from('pitches').insert(payload);
     if (res.error) {
-      setError(res.error.message);
+      setPitchError(res.error.message);
       return;
     }
     setPitchOpen(false);
@@ -263,39 +276,54 @@ export function CategoriesPitchesTab({
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {pitches.map((p) => (
-            <div key={p.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <div>
-                <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-                  <MapPin className="h-4 w-4 text-pitch-700" aria-hidden="true" />
-                  {p.name}
+          {pitches.map((p) => {
+            const mapsUrl = getPitchMapsUrl(p, settings?.location);
+            return (
+              <div key={p.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                    <MapPin className="h-4 w-4 text-pitch-700" aria-hidden="true" />
+                    {p.name}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {p.surface ?? 'Superficie n/d'}
+                    {p.location ? ` · ${p.location}` : ''}
+                  </p>
+                  {p.notes && <p className="mt-1 text-xs text-slate-500">{p.notes}</p>}
+                  {mapsUrl && (
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-pitch-50 px-2.5 py-1.5 text-xs font-bold text-pitch-900 ring-1 ring-pitch-200 hover:bg-pitch-100"
+                    >
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      {p.maps_url ? 'Apri in Google Maps' : 'Cerca su Google Maps'}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {p.surface ?? 'Superficie n/d'}
-                  {p.location ? ` · ${p.location}` : ''}
-                </p>
-                {p.notes && <p className="mt-1 text-xs text-slate-500">{p.notes}</p>}
+                <div className="flex shrink-0 gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Modifica ${p.name}`}
+                    onClick={() => openEditPitch(p)}
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Elimina ${p.name}`}
+                    onClick={() => void deletePitch(p)}
+                    className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  aria-label={`Modifica ${p.name}`}
-                  onClick={() => openEditPitch(p)}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Elimina ${p.name}`}
-                  onClick={() => void deletePitch(p)}
-                  className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -410,6 +438,7 @@ export function CategoriesPitchesTab({
         maxWidthClass="max-w-lg"
       >
         <form onSubmit={savePitch} className="space-y-4">
+          {pitchError && <ErrorBanner message={pitchError} />}
           <div>
             <label htmlFor="p-name" className="field-label">Nome campo *</label>
             <input id="p-name" required className="field-input" value={pitchForm.name} onChange={(e) => setPitchForm({ ...pitchForm, name: toUpper(e.target.value) })} placeholder="Es. Campo 1 - Comunale A" />
@@ -421,6 +450,37 @@ export function CategoriesPitchesTab({
           <div>
             <label htmlFor="p-loc" className="field-label">Indirizzo / Impianto</label>
             <input id="p-loc" className="field-input" value={pitchForm.location} onChange={(e) => setPitchForm({ ...pitchForm, location: toUpper(e.target.value) })} />
+          </div>
+          <div>
+            <label htmlFor="p-maps" className="field-label">Link Google Maps</label>
+            <input
+              id="p-maps"
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              data-normal-case="true"
+              className="field-input"
+              aria-describedby="p-maps-hint"
+              value={pitchForm.maps_url}
+              onChange={(e) => setPitchForm({ ...pitchForm, maps_url: e.target.value })}
+              placeholder="https://maps.google.com/..."
+            />
+            <p id="p-maps-hint" className="mt-1 text-xs text-slate-500">
+              Su Google Maps apri il campo, premi Condividi → Copia link e incollalo qui. Se vuoto, l’app userà una ricerca automatica per nome e indirizzo.
+            </p>
+            {normalizeMapsUrl(pitchForm.maps_url) && (
+              <a
+                href={normalizeMapsUrl(pitchForm.maps_url) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-pitch-800 hover:underline"
+              >
+                Verifica link su Google Maps
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
           </div>
           <div>
             <label htmlFor="p-notes" className="field-label">Note</label>
