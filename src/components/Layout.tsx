@@ -52,7 +52,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#f4f7fc]">
+    <div className="flex min-h-dvh flex-col">
       <button
         type="button"
         onClick={skipToContent}
@@ -173,7 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </main>
 
-      <footer className="relative mt-12 overflow-hidden border-t border-slate-200 bg-white/85 backdrop-blur-md">
+      <footer className="relative mt-12 overflow-hidden border-t border-slate-200 bg-white/65 backdrop-blur-sm">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pitch-900 via-pitch-600 to-petal-500"

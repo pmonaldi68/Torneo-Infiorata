@@ -95,10 +95,10 @@ export function HomePage() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute inset-0 bg-[linear-gradient(115deg,rgb(255_255_255/0.08),transparent_42%)]" />
           <div
-            className="absolute inset-0 bg-cover opacity-20"
+            className="absolute inset-0 bg-cover opacity-45"
             style={{ backgroundImage: `url(${sfondoCampi})`, backgroundPosition: 'center 42%' }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-pitch-950/70 via-pitch-950/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-pitch-950/60 via-pitch-950/20 to-transparent" />
           <div className="absolute -top-24 -right-20 h-80 w-80 rounded-full bg-pitch-600/40 blur-3xl" />
           <div className="absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-petal-500/25 blur-3xl" />
           <div className="absolute -right-24 -bottom-28 h-[135%] w-auto text-white/15 sm:-right-10 lg:top-1/2 lg:right-0 lg:bottom-auto lg:h-[155%] lg:-translate-y-1/2">
